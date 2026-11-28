@@ -132,7 +132,7 @@ open class Evcc20Dc(
                 bidirectionalService ->
                     BPT_Scheduled_DC_CLReqControlModeType(
                         null, null, null,
-                        eVTargetCurrent = rat(120), eVTargetVoltage = rat(400),
+                        eVTargetCurrent = scheduledBptTargetCurrent, eVTargetVoltage = rat(400),
                         null, null, null, null, null,
                         eVMaximumDischargePower   = discharging(rat(5_000, 1)),   // 50 kW, the declared envelope
                         eVMinimumDischargePower   = discharging(rat(0)),
@@ -185,9 +185,27 @@ open class Evcc20Dc(
     /** (value, exponent) as in the C# helper; the generated record takes (exponent, value). */
     private fun rat(value: Short, exponent: Byte = 0) = RationalNumberType(exponent, value)
 
+    /**
+     * The setpoint of a **Scheduled bidirectional** loop: negative while the car gives energy back
+     * ([scheduledDischargePowerW]), the charging 120 A otherwise. A port of the C#
+     * `Evcc20Dc.ScheduledBptTargetCurrent`: the granted discharge at the loop's 400 V, rounded towards
+     * zero so the power it stands for is never above what the `DischargingSchedule` allows
+     * (`[V2G20-1547]`), and held inside the declared 200 A envelope.
+     */
+    private val scheduledBptTargetCurrent: RationalNumberType
+        get() = scheduledDischargeW?.let { watts ->
+                    rat((-minOf(MAX_CURRENT_AMPS, kotlin.math.floor(watts / LOOP_NOMINAL_VOLTS))).toInt().toShort())
+                } ?: rat(120)
+
     /** A limit on energy flowing from the vehicle, as it goes on the wire: negative. [V2G20-1213] sets
      *  parameters used for discharging negative, for AC and DC BPT alike, as C#'s Discharging does;
      *  EVerest 2026.10.0's EV and station send theirs that way. */
     private fun discharging(magnitude: RationalNumberType) =
         magnitude.copy(value = (-kotlin.math.abs(magnitude.value.toInt())).toShort())
 }
+
+/** The DC loop's nominal voltage, as every charge loop states it (`eVTargetVoltage`, `eVPresentVoltage`). */
+private const val LOOP_NOMINAL_VOLTS = 400.0
+
+/** The declared current envelope, the C# `Evcc20Dc.MaxCurrentAmps`. */
+private const val MAX_CURRENT_AMPS = 200.0

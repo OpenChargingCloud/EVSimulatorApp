@@ -171,8 +171,28 @@ class Evcc20Ac(
      */
     private var dischargeTarget: RationalNumberType? = null
 
-    /** The power this request reports: the station's discharge ask when there is one, else 22 kW. */
-    private val presentActivePower: RationalNumberType get() = dischargeTarget ?: PRESENT_ACTIVE_POWER
+    /** The power this request reports: the station's discharge ask when there is one; in a Scheduled
+     *  bidirectional session the discharge this car chose ([scheduledDischargePowerW]), negative and
+     *  rounded towards zero so it stays inside the `DischargingSchedule`, as C#'s
+     *  `Watts(-Math.Floor(giving))`; else 22 kW. */
+    private val presentActivePower: RationalNumberType
+        get() = dischargeTarget
+                ?: scheduledDischargeW?.let { scaledWatts(-kotlin.math.floor(it)) }
+                ?: PRESENT_ACTIVE_POWER
+
+    /** A port of the C# `Evcc20Base.ScaledRational`: rounded half to even, then scaled by tens until it
+     *  fits a short, at most 10³. */
+    private fun scaledWatts(amount: Double): RationalNumberType {
+        var exponent = 0
+        var value    = Math.rint(amount)
+        while (kotlin.math.abs(value) > Short.MAX_VALUE && exponent < 3) {
+            value /= 10
+            exponent++
+        }
+        if (kotlin.math.abs(value) > Short.MAX_VALUE)
+            value = kotlin.math.sign(value) * Short.MAX_VALUE
+        return RationalNumberType(exponent.toByte(), Math.rint(value).toInt().toShort())
+    }
 
     /** The discharge the station asks for in [response], held inside this vehicle's own 22 kW; null in
      *  a charge-only session, in Scheduled mode, or for a target ≥ 0. */

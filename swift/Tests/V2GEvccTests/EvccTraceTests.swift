@@ -256,9 +256,13 @@ final class EvccTraceTests: XCTestCase {
     }
 
     /// The car's own count lands where the station's two registers do: charged minus discharged.
-    private func assertDischargeReplay(_ name: String, _ mode: PowerMode, expectedWh: Double) throws {
+    private func assertDischargeReplay(_ name: String, _ mode: PowerMode, expectedWh: Double,
+                                       preferDynamic: Bool = true, scheduledDischargeW: Double? = nil) throws {
 
-        let (replay, evcc) = try replay20(name, mode, preferDynamic: true) { $0.preferBidirectionalService = true }
+        let (replay, evcc) = try replay20(name, mode, preferDynamic: preferDynamic) {
+            $0.preferBidirectionalService = true
+            $0.scheduledDischargePowerW   = scheduledDischargeW
+        }
         XCTAssertTrue(replay.complete, "the session stopped after \(replay.replayed) of the recorded exchanges")
         XCTAssertEqual(evcc.meter.energy, expectedWh, "the car's own count, signed")
 
@@ -289,6 +293,33 @@ final class EvccTraceTests: XCTestCase {
 
     func testTheAcStationAsksForEnergyBackAndTheCarFollows() throws {
         try assertDischargeReplay("iso20-ac-eim-bpt-discharge", .ac, expectedWh: 1)
+    }
+
+    // Scheduled mode, recorded 2026-11-28 with the C# EVCC's ScheduledDischargePowerW. Here the car
+    // chooses: the station puts a DischargingSchedule beside the charging one ([V2G20-1319]) and the
+    // car gives back inside it. Its EVPowerProfile follows that schedule with negative entries, DC asks
+    // for -50 A (20 kW at 400 V), AC reports -5 kW. The same figures as the Kotlin twin.
+
+    func testTheDcCarGivesBackInsideTheOfferedScheduleByteForByte() throws {
+        try assertDischargeReplay("iso20-dc-eim-bpt-sched-discharge", .dc, expectedWh: -999,
+                                  preferDynamic: false, scheduledDischargeW: 20_000)
+    }
+
+    func testTheAcCarGivesBackInsideTheOfferedScheduleByteForByte() throws {
+        try assertDischargeReplay("iso20-ac-eim-bpt-sched-discharge", .ac, expectedWh: -249,
+                                  preferDynamic: false, scheduledDischargeW: 5_000)
+    }
+
+    /// The negative: a car that does not choose to give back charges, and the trace diverges where the
+    /// decision first shows, in the EVPowerProfile of PowerDeliveryReq.
+    func testWithoutADischargeTheScheduledTraceDiverges() throws {
+        for (name, mode) in [("iso20-dc-eim-bpt-sched-discharge", PowerMode.dc),
+                             ("iso20-ac-eim-bpt-sched-discharge", PowerMode.ac)] {
+            XCTAssertThrowsError(try replay20(name, mode) { $0.preferBidirectionalService = true }) { error in
+                XCTAssertTrue(String(describing: error).contains("PowerDeliveryReq"),
+                              "\(name): \(error)")
+            }
+        }
     }
 
     /// Which energy-transfer service the negotiation settled on: DC=2, AC=1 (Table 204). The wire

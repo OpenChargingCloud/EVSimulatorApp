@@ -265,6 +265,25 @@ abstract class Evcc20Base(
      */
     var preferDynamicControlMode: Boolean = false
 
+    /**
+     * Give back this much power, in watts, as a magnitude, in a **Scheduled** bidirectional session
+     * whose offered tuple carries a `DischargingSchedule`. Null, the default, charges, as this car
+     * always did. A port of the C# `Evcc20Base.ScheduledDischargePowerW`.
+     *
+     * Scheduled mode leaves the operating point to the car: the station bounds it with the tuple's two
+     * schedules and the car chooses inside them (the note to `[V2G20-1319]`). Granted once, at
+     * `PowerDeliveryReq`, as the smaller of this and the slot active then (`[V2G20-1547]`,
+     * `[V2G20-1559]`), and projected as negative `EVPowerProfile` entries. A station offering no
+     * discharging schedule gets an ordinary charging session; in Dynamic mode the station decides, and
+     * this has no effect. Held to the `iso20-*-eim-bpt-sched-discharge` traces.
+     */
+    var scheduledDischargePowerW: Double? = null
+
+    /** What this Scheduled session gives back now, in watts, as a magnitude: the discharge granted at
+     *  `PowerDeliveryReq`, and null in a session that charges. This car has no battery to run empty. */
+    protected var scheduledDischargeW: Double? = null
+        private set
+
     /** When the car leaves, as a -20 `DepartureTime` (seconds from the session's time anchor).
      *  Dynamic mode only: it is the deadline the station schedules against. */
     var departureTime: UInt = 3600u
@@ -906,10 +925,22 @@ abstract class Evcc20Base(
     /** The EVPowerProfile that PowerDelivery(Start) must carry: anchored at the station's latest
      *  `TimeStamp` and following the first schedule tuple it offered — see [Iso20EvPowerProfile] for
      *  the rules, and for why the anchor used to be 1970. */
-    private fun buildEvPowerProfile(scheduleRes: ScheduleExchangeRes): EVPowerProfileType =
-        Iso20EvPowerProfile.build(scheduleRes,
-                                  seccTimeStamp ?: sessionCtx.toCommonHeader().timeStamp,
-                                  preferDynamicControlMode)
+    private fun buildEvPowerProfile(scheduleRes: ScheduleExchangeRes): EVPowerProfileType {
+
+        val now         = seccTimeStamp ?: sessionCtx.toCommonHeader().timeStamp
+        val discharging = if (preferDynamicControlMode || !bidirectionalService) null
+                          else scheduleRes.scheduled_SEResControlMode?.scheduleTuple?.firstOrNull()?.dischargingSchedule
+
+        // Also where a Scheduled discharge is granted: the profile projects it, so it is decided once,
+        // here, and the charge loop reads the same figure. A schedule that grants nothing now leaves an
+        // ordinary charging session rather than one that projects and asks for zero.
+        val wanted = scheduledDischargePowerW
+        scheduledDischargeW =
+            if (discharging == null || wanted == null || wanted <= 0) null
+            else Iso20EvPowerProfile.dischargeGranted(discharging.powerSchedule, now, wanted).takeIf { it > 0 }
+
+        return Iso20EvPowerProfile.build(scheduleRes, now, preferDynamicControlMode, scheduledDischargeW)
+    }
 
     /** SECC time as the station last stated it: the `TimeStamp` of its latest response, in seconds;
      *  null until the first. `[V2G20-1536]` makes the station's header the reference for SECC time, and

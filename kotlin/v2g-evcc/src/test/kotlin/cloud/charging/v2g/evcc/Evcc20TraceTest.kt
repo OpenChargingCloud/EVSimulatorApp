@@ -341,9 +341,13 @@ class Evcc20TraceTest {
      * The car's own count lands where the station's two registers do: charged minus discharged.
      * DC goes negative from the first loop; AC charges one loop, then gives back two at half the power.
      */
-    private fun assertDischargeReplay(name: String, mode: PowerMode, expectedWh: Double) {
+    private fun assertDischargeReplay(name: String, mode: PowerMode, expectedWh: Double,
+                                      preferDynamic: Boolean = true, scheduledDischargeW: Double? = null) {
 
-        val (replay, evcc) = replayWith(name, mode, preferDynamic = true) { it.preferBidirectionalService = true }
+        val (replay, evcc) = replayWith(name, mode, preferDynamic) {
+            it.preferBidirectionalService = true
+            it.scheduledDischargePowerW   = scheduledDischargeW
+        }
         assertTrue(replay.complete, "replayed ${replay.replayed} exchanges, not the whole recording")
         assertEquals(expectedWh, evcc.meter.energy, "the car's own count, signed")
 
@@ -387,6 +391,35 @@ class Evcc20TraceTest {
     @Test
     fun theAcStationAsksForEnergyBackAndTheCarFollows() =
         assertDischargeReplay("iso20-ac-eim-bpt-discharge", PowerMode.Ac, expectedWh = 1.0)
+
+    // Scheduled mode, recorded 2026-11-28 with the C# EVCC's ScheduledDischargePowerW. Here the car
+    // chooses: the station puts a DischargingSchedule beside the charging one ([V2G20-1319]) and the car
+    // gives back inside it. Its EVPowerProfile follows that schedule with negative entries, DC asks for
+    // -50 A (20 kW at 400 V), AC reports -5 kW. Before this port the car charged, and the replay diverged
+    // at PowerDeliveryReq, the first request that carries the decision.
+
+    @Test
+    fun theDcCarGivesBackInsideTheOfferedScheduleByteForByte() =
+        assertDischargeReplay("iso20-dc-eim-bpt-sched-discharge", PowerMode.Dc, expectedWh = -999.0,
+                              preferDynamic = false, scheduledDischargeW = 20_000.0)
+
+    @Test
+    fun theAcCarGivesBackInsideTheOfferedScheduleByteForByte() =
+        assertDischargeReplay("iso20-ac-eim-bpt-sched-discharge", PowerMode.Ac, expectedWh = -249.0,
+                              preferDynamic = false, scheduledDischargeW = 5_000.0)
+
+    /** The negative: a car that does not choose to give back charges, and the trace diverges where the
+     *  decision first shows, in the EVPowerProfile of PowerDeliveryReq. */
+    @Test
+    fun withoutADischargeTheScheduledTraceDiverges() {
+        for ((name, mode) in listOf("iso20-dc-eim-bpt-sched-discharge" to PowerMode.Dc,
+                                    "iso20-ac-eim-bpt-sched-discharge" to PowerMode.Ac)) {
+            val thrown = assertFailsWith<TraceMismatch> {
+                replay(name, mode) { it.preferBidirectionalService = true }
+            }
+            assertContains(thrown.message!!, "PowerDeliveryReq", message = name)
+        }
+    }
 
     /**
      * The session really does leave CommonMessages. Byte-exactness already guarantees it, but only
