@@ -16073,6 +16073,937 @@
         "outcome": "completed"
       }
     ],
+    "iso20-ac-eim-bpt-sched-discharge": [
+      {
+        "seq": 0,
+        "atMillis": 1,
+        "kind": "sessionStarted",
+        "name": "iso20-ac-eim-bpt-sched-discharge",
+        "protocol": "iso15118-20",
+        "mode": "ac",
+        "meterKey": {
+          "x": "8df1dbff9ad6faf3951ee551fc3983c9b00c52e5ee37c1864698f1fbc8f48884",
+          "y": "41a9a14496be6e552fe391b91ae69bc0745f1a30a141be2fe1e830b38aa5cbea"
+        }
+      },
+      {
+        "seq": 1,
+        "atMillis": 2,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8001",
+        "messageName": "SupportedAppProtocolReq",
+        "exi": "01fe8001000000258000f3ab9371d34b9b79d39ba321d34b9b79d189a98989c1d1699181d20a18010000040040",
+        "json": {
+          "@context": "urn:iso:15118:2:2010:AppProtocol",
+          "@type": "SupportedAppProtocolReq",
+          "appProtocol": [
+            {
+              "@type": "AppProtocolType",
+              "protocolNamespace": "urn:iso:std:iso:15118:-20:AC",
+              "versionNumberMajor": 1,
+              "versionNumberMinor": 0,
+              "schemaID": 1,
+              "priority": 1
+            }
+          ]
+        }
+      },
+      {
+        "seq": 2,
+        "atMillis": 3,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8001",
+        "messageName": "SupportedAppProtocolRes",
+        "exi": "01fe80010000000480400040",
+        "json": {
+          "@context": "urn:iso:15118:2:2010:AppProtocol",
+          "@type": "SupportedAppProtocolRes",
+          "responseCode": "OK_SuccessfulNegotiation",
+          "schemaID": 1
+        }
+      },
+      {
+        "seq": 3,
+        "atMillis": 4,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "SessionSetupReq",
+        "exi": "01fe800200000019808c040000000000000000080f2d6ca0620422ab21a1981880",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "SessionSetupReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0000000000000000",
+            "timeStamp": "1767225600"
+          },
+          "evccid": "EVCC01"
+        }
+      },
+      {
+        "seq": 4,
+        "atMillis": 5,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "SessionSetupRes",
+        "exi": "01fe80020000001d8090040505860687078808880f2d6ca0620402d1114a905090ca914c40",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "SessionSetupRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK_NewSessionEstablished",
+          "evseid": "DE*ABC*E1"
+        }
+      },
+      {
+        "seq": 5,
+        "atMillis": 6,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "AuthorizationSetupReq",
+        "exi": "01fe8002000000118008040505860687078808880f2d6ca062",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "AuthorizationSetupReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          }
+        }
+      },
+      {
+        "seq": 6,
+        "atMillis": 7,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "AuthorizationSetupRes",
+        "exi": "01fe800200000026800c040505860687078808880f2d6ca062002012081010911192129313941495159616971790",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "AuthorizationSetupRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "authorizationServices": [
+            "PnC",
+            "EIM"
+          ],
+          "certificateInstallationService": true,
+          "pnC_ASResAuthorizationMode": {
+            "@type": "PnC_ASResAuthorizationModeType",
+            "genChallenge": "202122232425262728292a2b2c2d2e2f"
+          }
+        }
+      },
+      {
+        "seq": 7,
+        "atMillis": 8,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "AuthorizationReq",
+        "exi": "01fe8002000000128000040505860687078808880f2d6ca06200",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "AuthorizationReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "selectedAuthorizationService": "EIM",
+          "eim_AReqAuthorizationMode": {
+            "@type": "EIM_AReqAuthorizationModeType"
+          }
+        }
+      },
+      {
+        "seq": 8,
+        "atMillis": 9,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "AuthorizationRes",
+        "exi": "01fe8002000000138004040505860687078808880f2d6ca0620000",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "AuthorizationRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "evseProcessing": "Finished"
+        }
+      },
+      {
+        "seq": 9,
+        "atMillis": 10,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "ServiceDiscoveryReq",
+        "exi": "01fe800200000012807c040505860687078808880f2d6ca06280",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ServiceDiscoveryReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          }
+        }
+      },
+      {
+        "seq": 10,
+        "atMillis": 11,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "ServiceDiscoveryRes",
+        "exi": "01fe8002000000188080040505860687078808880f2d6ca06200200110014450",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ServiceDiscoveryRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "serviceRenegotiationSupported": true,
+          "energyTransferServiceList": {
+            "@type": "ServiceListType",
+            "service": [
+              {
+                "@type": "ServiceType",
+                "serviceID": 1,
+                "freeService": true
+              },
+              {
+                "@type": "ServiceType",
+                "serviceID": 5,
+                "freeService": true
+              }
+            ]
+          }
+        }
+      },
+      {
+        "seq": 11,
+        "atMillis": 12,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "ServiceDetailReq",
+        "exi": "01fe8002000000138074040505860687078808880f2d6ca0620280",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ServiceDetailReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "serviceID": 5
+        }
+      },
+      {
+        "seq": 12,
+        "atMillis": 13,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "ServiceDetailRes",
+        "exi": "01fe80020000008a8078040505860687078808880f2d6ca0620001400202d0dbdb9b9958dd1bdc980200d436f6e74726f6c4d6f6465600804d35bd89a5b1a5d1e539959591cd35bd919580200950726963696e67600080100b436f6e6e6563746f7260080350dbdb9d1c9bdb135bd91958040134d6f62696c6974794e656564734d6f6465600802541c9a58da5b99d800280",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ServiceDetailRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "serviceID": 5,
+          "serviceParameterList": {
+            "@type": "ServiceParameterListType",
+            "parameterSet": [
+              {
+                "@type": "ParameterSetType",
+                "parameterSetID": 1,
+                "parameter": [
+                  {
+                    "@type": "ParameterType",
+                    "name": "Connector",
+                    "intValue": 1
+                  },
+                  {
+                    "@type": "ParameterType",
+                    "name": "ControlMode",
+                    "intValue": 1
+                  },
+                  {
+                    "@type": "ParameterType",
+                    "name": "MobilityNeedsMode",
+                    "intValue": 1
+                  },
+                  {
+                    "@type": "ParameterType",
+                    "name": "Pricing",
+                    "intValue": 0
+                  }
+                ]
+              },
+              {
+                "@type": "ParameterSetType",
+                "parameterSetID": 2,
+                "parameter": [
+                  {
+                    "@type": "ParameterType",
+                    "name": "Connector",
+                    "intValue": 1
+                  },
+                  {
+                    "@type": "ParameterType",
+                    "name": "ControlMode",
+                    "intValue": 2
+                  },
+                  {
+                    "@type": "ParameterType",
+                    "name": "MobilityNeedsMode",
+                    "intValue": 1
+                  },
+                  {
+                    "@type": "ParameterType",
+                    "name": "Pricing",
+                    "intValue": 0
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "seq": 13,
+        "atMillis": 14,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "ServiceSelectionReq",
+        "exi": "01fe8002000000158084040505860687078808880f2d6ca06201400880",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ServiceSelectionReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "selectedEnergyTransferService": {
+            "@type": "SelectedServiceType",
+            "serviceID": 5,
+            "parameterSetID": 1
+          }
+        }
+      },
+      {
+        "seq": 14,
+        "atMillis": 15,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "ServiceSelectionRes",
+        "exi": "01fe8002000000138088040505860687078808880f2d6ca0620000",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ServiceSelectionRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK"
+        }
+      },
+      {
+        "seq": 15,
+        "atMillis": 16,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8003",
+        "messageName": "AC_ChargeParameterDiscoveryReq",
+        "exi": "01fe8003000000218010040505860687078808880f2d6ca06288109811220000088119711220000080",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:AC",
+          "@type": "AC_ChargeParameterDiscoveryReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "ac_CPDReqEnergyTransferMode": {
+            "@type": "BPT_AC_CPDReqEnergyTransferModeType",
+            "evMaximumChargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": 2200
+            },
+            "evMinimumChargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            },
+            "evMaximumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": -2200
+            },
+            "evMinimumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            }
+          }
+        }
+      },
+      {
+        "seq": 16,
+        "atMillis": 17,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8003",
+        "messageName": "AC_ChargeParameterDiscoveryRes",
+        "exi": "01fe8003000000258014040505860687078808880f2d6ca0620044084c08910000044001914811971122000008",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:AC",
+          "@type": "AC_ChargeParameterDiscoveryRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "ac_CPDResEnergyTransferMode": {
+            "@type": "BPT_AC_CPDResEnergyTransferModeType",
+            "evseMaximumChargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": 2200
+            },
+            "evseMinimumChargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            },
+            "evseNominalFrequency": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 50
+            },
+            "evseMaximumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": -2200
+            },
+            "evseMinimumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            }
+          }
+        }
+      },
+      {
+        "seq": 17,
+        "atMillis": 18,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "ScheduleExchangeReq",
+        "exi": "01fe800200000014806c040505860687078808880f2d6ca062000680",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ScheduleExchangeReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "maximumSupportingPoints": 12,
+          "scheduled_SEReqControlMode": {
+            "@type": "Scheduled_SEReqControlModeType"
+          }
+        }
+      },
+      {
+        "seq": 18,
+        "atMillis": 19,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "ScheduleExchangeRes",
+        "exi": "01fe8002000000528070040505860687078808880f2d6ca06200001002080d0eab6b73342407020019092a020206c613a6440c009008240700008080d0eab6b7334240702007dd5492a020206c613a6440c01100824070000840",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ScheduleExchangeRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "evseProcessing": "Finished",
+          "goToPause": false,
+          "scheduled_SEResControlMode": {
+            "@type": "Scheduled_SEResControlModeType",
+            "scheduleTuple": [
+              {
+                "@type": "ScheduleTupleType",
+                "scheduleTupleID": 1,
+                "chargingSchedule": {
+                  "@type": "ChargingScheduleType",
+                  "powerSchedule": {
+                    "@type": "PowerScheduleType",
+                    "timeAnchor": "1767225600000",
+                    "powerScheduleEntries": {
+                      "@type": "PowerScheduleEntryListType",
+                      "powerScheduleEntry": [
+                        {
+                          "@type": "PowerScheduleEntryType",
+                          "duration": 3600,
+                          "power": {
+                            "@type": "RationalNumberType",
+                            "exponent": 0,
+                            "value": 100
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "priceLevelSchedule": {
+                    "@type": "PriceLevelScheduleType",
+                    "timeAnchor": "1767225600000000",
+                    "priceScheduleID": 1,
+                    "numberOfPriceLevels": 1,
+                    "priceLevelScheduleEntries": {
+                      "@type": "PriceLevelScheduleEntryListType",
+                      "priceLevelScheduleEntry": [
+                        {
+                          "@type": "PriceLevelScheduleEntryType",
+                          "duration": 3600,
+                          "priceLevel": 0
+                        }
+                      ]
+                    }
+                  }
+                },
+                "dischargingSchedule": {
+                  "@type": "ChargingScheduleType",
+                  "powerSchedule": {
+                    "@type": "PowerScheduleType",
+                    "timeAnchor": "1767225600000",
+                    "powerScheduleEntries": {
+                      "@type": "PowerScheduleEntryListType",
+                      "powerScheduleEntry": [
+                        {
+                          "@type": "PowerScheduleEntryType",
+                          "duration": 3600,
+                          "power": {
+                            "@type": "RationalNumberType",
+                            "exponent": 0,
+                            "value": -11000
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "priceLevelSchedule": {
+                    "@type": "PriceLevelScheduleType",
+                    "timeAnchor": "1767225600000000",
+                    "priceScheduleID": 2,
+                    "numberOfPriceLevels": 1,
+                    "priceLevelScheduleEntries": {
+                      "@type": "PriceLevelScheduleEntryListType",
+                      "priceLevelScheduleEntry": [
+                        {
+                          "@type": "PriceLevelScheduleEntryType",
+                          "duration": 3600,
+                          "priceLevel": 0
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "seq": 19,
+        "atMillis": 20,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "PowerDeliveryReq",
+        "exi": "01fe8002000000258054040505860687078808880f2d6ca062000404040d8c274c881900420480e0400c393924",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "PowerDeliveryReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "evProcessing": "Finished",
+          "chargeProgress": "Start",
+          "evPowerProfile": {
+            "@type": "EVPowerProfileType",
+            "timeAnchor": "1767225600000000",
+            "scheduled_EVPPTControlMode": {
+              "@type": "Scheduled_EVPPTControlModeType",
+              "selectedScheduleTupleID": 1,
+              "powerToleranceAcceptance": "PowerToleranceConfirmed"
+            },
+            "evPowerProfileEntries": {
+              "@type": "EVPowerProfileEntryListType",
+              "evPowerProfileEntry": [
+                {
+                  "@type": "PowerScheduleEntryType",
+                  "duration": 3600,
+                  "power": {
+                    "@type": "RationalNumberType",
+                    "exponent": 0,
+                    "value": -5000
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "seq": 20,
+        "atMillis": 21,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "PowerDeliveryRes",
+        "exi": "01fe8002000000138058040505860687078808880f2d6ca0620040",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "PowerDeliveryRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK"
+        }
+      },
+      {
+        "seq": 21,
+        "atMillis": 22,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8003",
+        "messageName": "AC_ChargeLoopReq",
+        "exi": "01fe80030000001f8008040505860687078808880f2d6ca062832400c3938a408cb88888000020",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:AC",
+          "@type": "AC_ChargeLoopReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "meterInfoRequested": false,
+          "clReqControlMode": {
+            "@type": "BPT_Scheduled_AC_CLReqControlModeType",
+            "evPresentActivePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": -5000
+            },
+            "evMaximumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": -2200
+            },
+            "evMinimumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            }
+          }
+        }
+      },
+      {
+        "seq": 22,
+        "atMillis": 23,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8003",
+        "messageName": "AC_ChargeLoopRes",
+        "exi": "01fe80030000006a800c040505860687078808880f2d6ca062001031590538a934a8d0dcc4c400014c881eb1ef39a47d1b858a4e309e66568d8249ff888c5d2992a17c4db11f0b3d51b68ebe937fa628db581a7b3bdee7829539136adaaa37b03cef35ac2496637ce3e5c501e5ad940c3900",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:AC",
+          "@type": "AC_ChargeLoopRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "meterInfo": {
+            "@type": "MeterInfoType",
+            "meterID": "VAN*M*4711",
+            "chargedEnergyReadingWh": "0",
+            "bpt_DischargedEnergyReadingWh": "83",
+            "meterSignature": "f58f79cd23e8dc2c527184f332b46c124ffc4462e94c950be26d88f859ea8db475f49bfd3146dac0d3d9def73c14a9c89b56d551bd81e779ad6124b31be71f2e",
+            "meterTimestamp": "1767225600"
+          },
+          "clResControlMode": {
+            "@type": "BPT_Scheduled_AC_CLResControlModeType"
+          }
+        }
+      },
+      {
+        "seq": 23,
+        "atMillis": 24,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8003",
+        "messageName": "AC_ChargeLoopReq",
+        "exi": "01fe80030000001f8008040505860687078808880f2d6ca062832400c3938a408cb88888000020",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:AC",
+          "@type": "AC_ChargeLoopReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "meterInfoRequested": false,
+          "clReqControlMode": {
+            "@type": "BPT_Scheduled_AC_CLReqControlModeType",
+            "evPresentActivePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": -5000
+            },
+            "evMaximumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": -2200
+            },
+            "evMinimumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            }
+          }
+        }
+      },
+      {
+        "seq": 24,
+        "atMillis": 25,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8003",
+        "messageName": "AC_ChargeLoopRes",
+        "exi": "01fe80030000006b800c040505860687078808880f2d6ca062001031590538a934a8d0dcc4c4000298048801a97e6a050d7b4dcb60fecc73d41f474b01277566cde364a30f87ce2b5bd930e67d72d769958143acee02eb56ad35ca936b3f4e62d44f31aae8d3a4805f233a0501e5ad940c3900",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:AC",
+          "@type": "AC_ChargeLoopRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "meterInfo": {
+            "@type": "MeterInfoType",
+            "meterID": "VAN*M*4711",
+            "chargedEnergyReadingWh": "0",
+            "bpt_DischargedEnergyReadingWh": "166",
+            "meterSignature": "0d4bf350286bda6e5b07f6639ea0fa3a58093bab366f1b25187c3e715adec98733eb96bb4cac0a1d6770175ab569ae549b59fa7316a2798d57469d2402f919d0",
+            "meterTimestamp": "1767225600"
+          },
+          "clResControlMode": {
+            "@type": "BPT_Scheduled_AC_CLResControlModeType"
+          }
+        }
+      },
+      {
+        "seq": 25,
+        "atMillis": 26,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8003",
+        "messageName": "AC_ChargeLoopReq",
+        "exi": "01fe80030000001f8008040505860687078808880f2d6ca062832400c3938a408cb88888000020",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:AC",
+          "@type": "AC_ChargeLoopReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "meterInfoRequested": false,
+          "clReqControlMode": {
+            "@type": "BPT_Scheduled_AC_CLReqControlModeType",
+            "evPresentActivePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": -5000
+            },
+            "evMaximumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": -2200
+            },
+            "evMinimumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            }
+          }
+        }
+      },
+      {
+        "seq": 26,
+        "atMillis": 27,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8003",
+        "messageName": "AC_ChargeLoopRes",
+        "exi": "01fe80030000006b800c040505860687078808880f2d6ca062001031590538a934a8d0dcc4c40003e4048807ed4152f97c4dbdd2a97949fa2af80a6354c45e950e7fef09efd6f86eba6e2c7f4411b56eef3d97406a6eaa2feb479df42d7aed8c75904addae5d7f546bd99fa501e5ad940c3900",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:AC",
+          "@type": "AC_ChargeLoopRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "meterInfo": {
+            "@type": "MeterInfoType",
+            "meterID": "VAN*M*4711",
+            "chargedEnergyReadingWh": "0",
+            "bpt_DischargedEnergyReadingWh": "249",
+            "meterSignature": "3f6a0a97cbe26dee954bca4fd157c0531aa622f4a873ff784f7eb7c375d37163fa208dab7779ecba035375517f5a3cefa16bd76c63ac8256ed72ebfaa35eccfd",
+            "meterTimestamp": "1767225600"
+          },
+          "clResControlMode": {
+            "@type": "BPT_Scheduled_AC_CLResControlModeType"
+          }
+        }
+      },
+      {
+        "seq": 27,
+        "atMillis": 28,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "PowerDeliveryReq",
+        "exi": "01fe8002000000138054040505860687078808880f2d6ca0620140",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "PowerDeliveryReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "evProcessing": "Finished",
+          "chargeProgress": "Stop"
+        }
+      },
+      {
+        "seq": 28,
+        "atMillis": 29,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "PowerDeliveryRes",
+        "exi": "01fe8002000000138058040505860687078808880f2d6ca0620040",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "PowerDeliveryRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK"
+        }
+      },
+      {
+        "seq": 29,
+        "atMillis": 30,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "SessionStopReq",
+        "exi": "01fe8002000000128094040505860687078808880f2d6ca06228",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "SessionStopReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "chargingSession": "Terminate"
+        }
+      },
+      {
+        "seq": 30,
+        "atMillis": 31,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "SessionStopRes",
+        "exi": "01fe8002000000138098040505860687078808880f2d6ca0620000",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "SessionStopRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK"
+        }
+      },
+      {
+        "seq": 31,
+        "atMillis": 32,
+        "kind": "sessionFinished",
+        "exchanges": 15,
+        "outcome": "completed"
+      }
+    ],
     "iso20-ac-eim-bpt": [
       {
         "seq": 0,
@@ -21204,6 +22135,1211 @@
               "exponent": 0,
               "value": 50
             }
+          }
+        }
+      },
+      {
+        "seq": 31,
+        "atMillis": 32,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "PowerDeliveryReq",
+        "exi": "01fe8002000000138054040505860687078808880f2d6ca0620140",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "PowerDeliveryReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "evProcessing": "Finished",
+          "chargeProgress": "Stop"
+        }
+      },
+      {
+        "seq": 32,
+        "atMillis": 33,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "PowerDeliveryRes",
+        "exi": "01fe8002000000138058040505860687078808880f2d6ca0620040",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "PowerDeliveryRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK"
+        }
+      },
+      {
+        "seq": 33,
+        "atMillis": 34,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8004",
+        "messageName": "DC_WeldingDetectionReq",
+        "exi": "01fe800400000012804c040505860687078808880f2d6ca06200",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_WeldingDetectionReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "evProcessing": "Finished"
+        }
+      },
+      {
+        "seq": 34,
+        "atMillis": 35,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8004",
+        "messageName": "DC_WeldingDetectionRes",
+        "exi": "01fe8004000000168050040505860687078808880f2d6ca0620010000a00",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_WeldingDetectionRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "evsePresentVoltage": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": 5
+          }
+        }
+      },
+      {
+        "seq": 35,
+        "atMillis": 36,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "SessionStopReq",
+        "exi": "01fe8002000000128094040505860687078808880f2d6ca06228",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "SessionStopReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "chargingSession": "Terminate"
+        }
+      },
+      {
+        "seq": 36,
+        "atMillis": 37,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "SessionStopRes",
+        "exi": "01fe8002000000138098040505860687078808880f2d6ca0620000",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "SessionStopRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK"
+        }
+      },
+      {
+        "seq": 37,
+        "atMillis": 38,
+        "kind": "sessionFinished",
+        "exchanges": 18,
+        "outcome": "completed"
+      }
+    ],
+    "iso20-dc-eim-bpt-sched-discharge": [
+      {
+        "seq": 0,
+        "atMillis": 1,
+        "kind": "sessionStarted",
+        "name": "iso20-dc-eim-bpt-sched-discharge",
+        "protocol": "iso15118-20",
+        "mode": "dc",
+        "meterKey": {
+          "x": "8df1dbff9ad6faf3951ee551fc3983c9b00c52e5ee37c1864698f1fbc8f48884",
+          "y": "41a9a14496be6e552fe391b91ae69bc0745f1a30a141be2fe1e830b38aa5cbea"
+        }
+      },
+      {
+        "seq": 1,
+        "atMillis": 2,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8001",
+        "messageName": "SupportedAppProtocolReq",
+        "exi": "01fe8001000000258000f3ab9371d34b9b79d39ba321d34b9b79d189a98989c1d1699181d22218010000040040",
+        "json": {
+          "@context": "urn:iso:15118:2:2010:AppProtocol",
+          "@type": "SupportedAppProtocolReq",
+          "appProtocol": [
+            {
+              "@type": "AppProtocolType",
+              "protocolNamespace": "urn:iso:std:iso:15118:-20:DC",
+              "versionNumberMajor": 1,
+              "versionNumberMinor": 0,
+              "schemaID": 1,
+              "priority": 1
+            }
+          ]
+        }
+      },
+      {
+        "seq": 2,
+        "atMillis": 3,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8001",
+        "messageName": "SupportedAppProtocolRes",
+        "exi": "01fe80010000000480400040",
+        "json": {
+          "@context": "urn:iso:15118:2:2010:AppProtocol",
+          "@type": "SupportedAppProtocolRes",
+          "responseCode": "OK_SuccessfulNegotiation",
+          "schemaID": 1
+        }
+      },
+      {
+        "seq": 3,
+        "atMillis": 4,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "SessionSetupReq",
+        "exi": "01fe800200000019808c040000000000000000080f2d6ca0620422ab21a1981880",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "SessionSetupReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0000000000000000",
+            "timeStamp": "1767225600"
+          },
+          "evccid": "EVCC01"
+        }
+      },
+      {
+        "seq": 4,
+        "atMillis": 5,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "SessionSetupRes",
+        "exi": "01fe80020000001d8090040505860687078808880f2d6ca0620402d1114a905090ca914c40",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "SessionSetupRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK_NewSessionEstablished",
+          "evseid": "DE*ABC*E1"
+        }
+      },
+      {
+        "seq": 5,
+        "atMillis": 6,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "AuthorizationSetupReq",
+        "exi": "01fe8002000000118008040505860687078808880f2d6ca062",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "AuthorizationSetupReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          }
+        }
+      },
+      {
+        "seq": 6,
+        "atMillis": 7,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "AuthorizationSetupRes",
+        "exi": "01fe800200000026800c040505860687078808880f2d6ca062002012081010911192129313941495159616971790",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "AuthorizationSetupRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "authorizationServices": [
+            "PnC",
+            "EIM"
+          ],
+          "certificateInstallationService": true,
+          "pnC_ASResAuthorizationMode": {
+            "@type": "PnC_ASResAuthorizationModeType",
+            "genChallenge": "202122232425262728292a2b2c2d2e2f"
+          }
+        }
+      },
+      {
+        "seq": 7,
+        "atMillis": 8,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "AuthorizationReq",
+        "exi": "01fe8002000000128000040505860687078808880f2d6ca06200",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "AuthorizationReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "selectedAuthorizationService": "EIM",
+          "eim_AReqAuthorizationMode": {
+            "@type": "EIM_AReqAuthorizationModeType"
+          }
+        }
+      },
+      {
+        "seq": 8,
+        "atMillis": 9,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "AuthorizationRes",
+        "exi": "01fe8002000000138004040505860687078808880f2d6ca0620000",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "AuthorizationRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "evseProcessing": "Finished"
+        }
+      },
+      {
+        "seq": 9,
+        "atMillis": 10,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "ServiceDiscoveryReq",
+        "exi": "01fe800200000012807c040505860687078808880f2d6ca06280",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ServiceDiscoveryReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          }
+        }
+      },
+      {
+        "seq": 10,
+        "atMillis": 11,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "ServiceDiscoveryRes",
+        "exi": "01fe8002000000188080040505860687078808880f2d6ca06200200210018450",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ServiceDiscoveryRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "serviceRenegotiationSupported": true,
+          "energyTransferServiceList": {
+            "@type": "ServiceListType",
+            "service": [
+              {
+                "@type": "ServiceType",
+                "serviceID": 2,
+                "freeService": true
+              },
+              {
+                "@type": "ServiceType",
+                "serviceID": 6,
+                "freeService": true
+              }
+            ]
+          }
+        }
+      },
+      {
+        "seq": 11,
+        "atMillis": 12,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "ServiceDetailReq",
+        "exi": "01fe8002000000138074040505860687078808880f2d6ca0620300",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ServiceDetailReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "serviceID": 6
+        }
+      },
+      {
+        "seq": 12,
+        "atMillis": 13,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "ServiceDetailRes",
+        "exi": "01fe80020000008a8078040505860687078808880f2d6ca0620001800202d0dbdb9b9958dd1bdc980200d436f6e74726f6c4d6f6465600804d35bd89a5b1a5d1e539959591cd35bd919580200950726963696e67600080100b436f6e6e6563746f7260080350dbdb9d1c9bdb135bd91958040134d6f62696c6974794e656564734d6f6465600802541c9a58da5b99d800280",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ServiceDetailRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "serviceID": 6,
+          "serviceParameterList": {
+            "@type": "ServiceParameterListType",
+            "parameterSet": [
+              {
+                "@type": "ParameterSetType",
+                "parameterSetID": 1,
+                "parameter": [
+                  {
+                    "@type": "ParameterType",
+                    "name": "Connector",
+                    "intValue": 1
+                  },
+                  {
+                    "@type": "ParameterType",
+                    "name": "ControlMode",
+                    "intValue": 1
+                  },
+                  {
+                    "@type": "ParameterType",
+                    "name": "MobilityNeedsMode",
+                    "intValue": 1
+                  },
+                  {
+                    "@type": "ParameterType",
+                    "name": "Pricing",
+                    "intValue": 0
+                  }
+                ]
+              },
+              {
+                "@type": "ParameterSetType",
+                "parameterSetID": 2,
+                "parameter": [
+                  {
+                    "@type": "ParameterType",
+                    "name": "Connector",
+                    "intValue": 1
+                  },
+                  {
+                    "@type": "ParameterType",
+                    "name": "ControlMode",
+                    "intValue": 2
+                  },
+                  {
+                    "@type": "ParameterType",
+                    "name": "MobilityNeedsMode",
+                    "intValue": 1
+                  },
+                  {
+                    "@type": "ParameterType",
+                    "name": "Pricing",
+                    "intValue": 0
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "seq": 13,
+        "atMillis": 14,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "ServiceSelectionReq",
+        "exi": "01fe8002000000158084040505860687078808880f2d6ca06201800880",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ServiceSelectionReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "selectedEnergyTransferService": {
+            "@type": "SelectedServiceType",
+            "serviceID": 6,
+            "parameterSetID": 1
+          }
+        }
+      },
+      {
+        "seq": 14,
+        "atMillis": 15,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "ServiceSelectionRes",
+        "exi": "01fe8002000000138088040505860687078808880f2d6ca0620000",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ServiceSelectionRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK"
+        }
+      },
+      {
+        "seq": 15,
+        "atMillis": 16,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8004",
+        "messageName": "DC_ChargeParameterDiscoveryReq",
+        "exi": "01fe800400000037803c040505860687078808880f2d6ca062081088270400000200320041000000800f4030400190280408c393820000010038e020800000",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_ChargeParameterDiscoveryReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "dc_CPDReqEnergyTransferMode": {
+            "@type": "BPT_DC_CPDReqEnergyTransferModeType",
+            "evMaximumChargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": 5000
+            },
+            "evMinimumChargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            },
+            "evMaximumChargeCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 200
+            },
+            "evMinimumChargeCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            },
+            "evMaximumVoltage": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 500
+            },
+            "evMinimumVoltage": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 50
+            },
+            "targetSOC": 80,
+            "evMaximumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": -5000
+            },
+            "evMinimumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            },
+            "evMaximumDischargeCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": -200
+            },
+            "evMinimumDischargeCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            }
+          }
+        }
+      },
+      {
+        "seq": 16,
+        "atMillis": 17,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8004",
+        "messageName": "DC_ChargeParameterDiscoveryRes",
+        "exi": "01fe8004000000378040040505860687078808880f2d6ca062000408441382000001001900208000004007a0182000c848118727040000020071c041000000",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_ChargeParameterDiscoveryRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "dc_CPDResEnergyTransferMode": {
+            "@type": "BPT_DC_CPDResEnergyTransferModeType",
+            "evseMaximumChargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": 5000
+            },
+            "evseMinimumChargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            },
+            "evseMaximumChargeCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 200
+            },
+            "evseMinimumChargeCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            },
+            "evseMaximumVoltage": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 500
+            },
+            "evseMinimumVoltage": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 50
+            },
+            "evseMaximumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": -5000
+            },
+            "evseMinimumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            },
+            "evseMaximumDischargeCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": -200
+            },
+            "evseMinimumDischargeCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            }
+          }
+        }
+      },
+      {
+        "seq": 17,
+        "atMillis": 18,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "ScheduleExchangeReq",
+        "exi": "01fe800200000014806c040505860687078808880f2d6ca062000680",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ScheduleExchangeReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "maximumSupportingPoints": 12,
+          "scheduled_SEReqControlMode": {
+            "@type": "Scheduled_SEReqControlModeType"
+          }
+        }
+      },
+      {
+        "seq": 18,
+        "atMillis": 19,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "ScheduleExchangeRes",
+        "exi": "01fe8002000000528070040505860687078808880f2d6ca06200001002080d0eab6b73342407020019092a020206c613a6440c009008240700008080d0eab6b73342407020467c7c92a020206c613a6440c01100824070000840",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "ScheduleExchangeRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "evseProcessing": "Finished",
+          "goToPause": false,
+          "scheduled_SEResControlMode": {
+            "@type": "Scheduled_SEResControlModeType",
+            "scheduleTuple": [
+              {
+                "@type": "ScheduleTupleType",
+                "scheduleTupleID": 1,
+                "chargingSchedule": {
+                  "@type": "ChargingScheduleType",
+                  "powerSchedule": {
+                    "@type": "PowerScheduleType",
+                    "timeAnchor": "1767225600000",
+                    "powerScheduleEntries": {
+                      "@type": "PowerScheduleEntryListType",
+                      "powerScheduleEntry": [
+                        {
+                          "@type": "PowerScheduleEntryType",
+                          "duration": 3600,
+                          "power": {
+                            "@type": "RationalNumberType",
+                            "exponent": 0,
+                            "value": 100
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "priceLevelSchedule": {
+                    "@type": "PriceLevelScheduleType",
+                    "timeAnchor": "1767225600000000",
+                    "priceScheduleID": 1,
+                    "numberOfPriceLevels": 1,
+                    "priceLevelScheduleEntries": {
+                      "@type": "PriceLevelScheduleEntryListType",
+                      "priceLevelScheduleEntry": [
+                        {
+                          "@type": "PriceLevelScheduleEntryType",
+                          "duration": 3600,
+                          "priceLevel": 0
+                        }
+                      ]
+                    }
+                  }
+                },
+                "dischargingSchedule": {
+                  "@type": "ChargingScheduleType",
+                  "powerSchedule": {
+                    "@type": "PowerScheduleType",
+                    "timeAnchor": "1767225600000",
+                    "powerScheduleEntries": {
+                      "@type": "PowerScheduleEntryListType",
+                      "powerScheduleEntry": [
+                        {
+                          "@type": "PowerScheduleEntryType",
+                          "duration": 3600,
+                          "power": {
+                            "@type": "RationalNumberType",
+                            "exponent": 1,
+                            "value": -4000
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "priceLevelSchedule": {
+                    "@type": "PriceLevelScheduleType",
+                    "timeAnchor": "1767225600000000",
+                    "priceScheduleID": 2,
+                    "numberOfPriceLevels": 1,
+                    "priceLevelScheduleEntries": {
+                      "@type": "PriceLevelScheduleEntryListType",
+                      "priceLevelScheduleEntry": [
+                        {
+                          "@type": "PriceLevelScheduleEntryType",
+                          "duration": 3600,
+                          "priceLevel": 0
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "seq": 19,
+        "atMillis": 20,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8004",
+        "messageName": "DC_CableCheckReq",
+        "exi": "01fe800400000011802c040505860687078808880f2d6ca062",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_CableCheckReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          }
+        }
+      },
+      {
+        "seq": 20,
+        "atMillis": 21,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8004",
+        "messageName": "DC_CableCheckRes",
+        "exi": "01fe8004000000138030040505860687078808880f2d6ca0620000",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_CableCheckRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "evseProcessing": "Finished"
+        }
+      },
+      {
+        "seq": 21,
+        "atMillis": 22,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8004",
+        "messageName": "DC_PreChargeReq",
+        "exi": "01fe8004000000198044040505860687078808880f2d6ca0620100000080090030",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_PreChargeReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "evProcessing": "Finished",
+          "evPresentVoltage": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": 0
+          },
+          "evTargetVoltage": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": 400
+          }
+        }
+      },
+      {
+        "seq": 22,
+        "atMillis": 23,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8004",
+        "messageName": "DC_PreChargeRes",
+        "exi": "01fe8004000000178048040505860687078808880f2d6ca0620010010c0600",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_PreChargeRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "evsePresentVoltage": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": 390
+          }
+        }
+      },
+      {
+        "seq": 23,
+        "atMillis": 24,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8002",
+        "messageName": "PowerDeliveryReq",
+        "exi": "01fe8002000000268054040505860687078808880f2d6ca062000404040d8c274c881900420480e0400cfce00924",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "PowerDeliveryReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "evProcessing": "Finished",
+          "chargeProgress": "Start",
+          "evPowerProfile": {
+            "@type": "EVPowerProfileType",
+            "timeAnchor": "1767225600000000",
+            "scheduled_EVPPTControlMode": {
+              "@type": "Scheduled_EVPPTControlModeType",
+              "selectedScheduleTupleID": 1,
+              "powerToleranceAcceptance": "PowerToleranceConfirmed"
+            },
+            "evPowerProfileEntries": {
+              "@type": "EVPowerProfileEntryListType",
+              "evPowerProfileEntry": [
+                {
+                  "@type": "PowerScheduleEntryType",
+                  "duration": 3600,
+                  "power": {
+                    "@type": "RationalNumberType",
+                    "exponent": 0,
+                    "value": -20000
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "seq": 24,
+        "atMillis": 25,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8002",
+        "messageName": "PowerDeliveryRes",
+        "exi": "01fe8002000000138058040505860687078808880f2d6ca0620040",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:CommonMessages",
+          "@type": "PowerDeliveryRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK"
+        }
+      },
+      {
+        "seq": 25,
+        "atMillis": 26,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8004",
+        "messageName": "DC_ChargeLoopReq",
+        "exi": "01fe80040000002a8034040505860687078808880f2d6ca062810012006164009882002400c520461c9c080000020071c040",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_ChargeLoopReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "meterInfoRequested": false,
+          "evPresentVoltage": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": 400
+          },
+          "clReqControlMode": {
+            "@type": "BPT_Scheduled_DC_CLReqControlModeType",
+            "evTargetCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": -50
+            },
+            "evTargetVoltage": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 400
+            },
+            "evMaximumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": -5000
+            },
+            "evMinimumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            },
+            "evMaximumDischargeCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": -200
+            }
+          }
+        }
+      },
+      {
+        "seq": 26,
+        "atMillis": 27,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8004",
+        "messageName": "DC_ChargeLoopRes",
+        "exi": "01fe8004000000738038040505860687078808880f2d6ca062002062b20a71526951a1b9898800066811100a0021b8d4b167afe6cf43ab35886f725473fa3ccd55f73966d4af243c5400f8bdb4a30814466bd6060123720fae9dfae2ba6ce9ef3dea687af6bb50a72a111f8a03cb5b281848013104004801800060",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_ChargeLoopRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "meterInfo": {
+            "@type": "MeterInfoType",
+            "meterID": "VAN*M*4711",
+            "chargedEnergyReadingWh": "0",
+            "bpt_DischargedEnergyReadingWh": "333",
+            "meterSignature": "280086e352c59ebf9b3d0eacd621bdc951cfe8f33557dce59b52bc90f15003e2f6d28c205119af5818048dc83eba77eb8ae9b3a7bcf7a9a1ebdaed429ca8447e",
+            "meterTimestamp": "1767225600"
+          },
+          "evsePresentCurrent": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": -50
+          },
+          "evsePresentVoltage": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": 400
+          },
+          "evsePowerLimitAchieved": false,
+          "evseCurrentLimitAchieved": false,
+          "evseVoltageLimitAchieved": false,
+          "clResControlMode": {
+            "@type": "BPT_Scheduled_DC_CLResControlModeType"
+          }
+        }
+      },
+      {
+        "seq": 27,
+        "atMillis": 28,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8004",
+        "messageName": "DC_ChargeLoopReq",
+        "exi": "01fe80040000002a8034040505860687078808880f2d6ca062810012006164009882002400c520461c9c080000020071c040",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_ChargeLoopReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "meterInfoRequested": false,
+          "evPresentVoltage": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": 400
+          },
+          "clReqControlMode": {
+            "@type": "BPT_Scheduled_DC_CLReqControlModeType",
+            "evTargetCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": -50
+            },
+            "evTargetVoltage": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 400
+            },
+            "evMaximumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": -5000
+            },
+            "evMinimumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            },
+            "evMaximumDischargeCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": -200
+            }
+          }
+        }
+      },
+      {
+        "seq": 28,
+        "atMillis": 29,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8004",
+        "messageName": "DC_ChargeLoopRes",
+        "exi": "01fe8004000000738038040505860687078808880f2d6ca062002062b20a71526951a1b989880004d02910276ab1d8bcab7de4ba089932a779c804125c45674149e1445f7e1a98ba65ba63b4d207bcba8069ce3f61414e07c4efa14ebeb16b1bdf05465ecd2a055ac52ce00a03cb5b281848013104004801800060",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_ChargeLoopRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "meterInfo": {
+            "@type": "MeterInfoType",
+            "meterID": "VAN*M*4711",
+            "chargedEnergyReadingWh": "0",
+            "bpt_DischargedEnergyReadingWh": "666",
+            "meterSignature": "9daac762f2adf792e82264ca9de720104971159d052785117df86a62e996e98ed3481ef2ea01a738fd8505381f13be853afac5ac6f7c15197b34a8156b14b380",
+            "meterTimestamp": "1767225600"
+          },
+          "evsePresentCurrent": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": -50
+          },
+          "evsePresentVoltage": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": 400
+          },
+          "evsePowerLimitAchieved": false,
+          "evseCurrentLimitAchieved": false,
+          "evseVoltageLimitAchieved": false,
+          "clResControlMode": {
+            "@type": "BPT_Scheduled_DC_CLResControlModeType"
+          }
+        }
+      },
+      {
+        "seq": 29,
+        "atMillis": 30,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8004",
+        "messageName": "DC_ChargeLoopReq",
+        "exi": "01fe80040000002a8034040505860687078808880f2d6ca062810012006164009882002400c520461c9c080000020071c040",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_ChargeLoopReq",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "meterInfoRequested": false,
+          "evPresentVoltage": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": 400
+          },
+          "clReqControlMode": {
+            "@type": "BPT_Scheduled_DC_CLReqControlModeType",
+            "evTargetCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": -50
+            },
+            "evTargetVoltage": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 400
+            },
+            "evMaximumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 1,
+              "value": -5000
+            },
+            "evMinimumDischargePower": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": 0
+            },
+            "evMaximumDischargeCurrent": {
+              "@type": "RationalNumberType",
+              "exponent": 0,
+              "value": -200
+            }
+          }
+        }
+      },
+      {
+        "seq": 30,
+        "atMillis": 31,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8004",
+        "messageName": "DC_ChargeLoopRes",
+        "exi": "01fe8004000000738038040505860687078808880f2d6ca062002062b20a71526951a1b9898800073839101611bf8d2d10403f436f0259ab0ef7da0ea55cc60e95fba91140f413570962376e030bb902ed8187d17219796aadd918113548ecdfc9f46607b4a1429af8fec04a03cb5b281848013104004801800060",
+        "json": {
+          "@context": "urn:iso:std:iso:15118:-20:DC",
+          "@type": "DC_ChargeLoopRes",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011",
+            "timeStamp": "1767225600"
+          },
+          "responseCode": "OK",
+          "meterInfo": {
+            "@type": "MeterInfoType",
+            "meterID": "VAN*M*4711",
+            "chargedEnergyReadingWh": "0",
+            "bpt_DischargedEnergyReadingWh": "999",
+            "meterSignature": "5846fe34b44100fd0dbc0966ac3bdf683a9573183a57eea44503d04d5c2588ddb80c2ee40bb6061f45c865e5aab7646044d523b37f27d1981ed2850a6be3fb01",
+            "meterTimestamp": "1767225600"
+          },
+          "evsePresentCurrent": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": -50
+          },
+          "evsePresentVoltage": {
+            "@type": "RationalNumberType",
+            "exponent": 0,
+            "value": 400
+          },
+          "evsePowerLimitAchieved": false,
+          "evseCurrentLimitAchieved": false,
+          "evseVoltageLimitAchieved": false,
+          "clResControlMode": {
+            "@type": "BPT_Scheduled_DC_CLResControlModeType"
           }
         }
       },

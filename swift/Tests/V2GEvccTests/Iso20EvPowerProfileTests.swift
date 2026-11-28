@@ -73,4 +73,37 @@ final class Iso20EvPowerProfileTests: XCTestCase {
         XCTAssertNotNil(profile.dynamic_EVPPTControlMode)
         XCTAssertEqual(profile.eVPowerProfileEntries.eVPowerProfileEntry.map { watts($0.power) }, [10_000])
     }
+
+    /// The offer above with a `DischargingSchedule` beside the charging one.
+    private func offerWithDischarge(_ anchorSeconds: UInt64, _ charging: PowerScheduleEntryType,
+                                    _ discharging: PowerScheduleEntryType...) -> ScheduleExchangeRes {
+        let base = self.offer(anchorSeconds, charging)
+        base.scheduled_SEResControlMode!.scheduleTuple[0].dischargingSchedule = ChargingScheduleType(
+            powerSchedule: PowerScheduleType(timeAnchor: anchorSeconds * 1000,
+                powerScheduleEntries: PowerScheduleEntryListType(powerScheduleEntry: discharging)))
+        return base
+    }
+
+    /// The port of C#'s `ADischargingCarFollowsTheDischargingSchedule_HeldToEachSlot`: a car giving back
+    /// projects negative entries, each held to the discharging slot it falls in (`[V2G20-1559]`): 20 kW
+    /// asked of a schedule that allows 11 kW, then 30 kW, then 5 kW is -11, -20 and -5 kW, and nothing
+    /// past the schedule's end. The loop's setpoint is the slot active now.
+    func testADischargingCarFollowsTheDischargingScheduleHeldToEachSlot() throws {
+        let offer   = offerWithDischarge(now, slot(3600, kw(22)), slot(600, kw(-11)), slot(600, kw(-30)), slot(600, kw(-5)))
+        let profile = Iso20EvPowerProfile.build(offer, seccTimeSeconds: now, dynamic: false, dischargeW: 20_000)
+        let entries = profile.eVPowerProfileEntries.eVPowerProfileEntry
+
+        XCTAssertEqual(entries.map { watts($0.power) }, [-11_000, -20_000, -5_000])
+        XCTAssertEqual(entries.map { $0.duration }, [600, 600, 600])
+        let schedule = try XCTUnwrap(offer.scheduled_SEResControlMode?.scheduleTuple[0].dischargingSchedule).powerSchedule
+        XCTAssertEqual(Iso20EvPowerProfile.dischargeGranted(schedule, nowSeconds: now, dischargeW: 20_000), 11_000)
+    }
+
+    /// The port of C#'s `TowardZero_NeverRoundsADischargePastItsBound`: -11 111.7 W goes out as
+    /// -11 111 W, nearer zero, where `fromWatts` would have gone to -11 112 W.
+    func testTowardZeroNeverRoundsADischargePastItsBound() {
+        XCTAssertEqual(watts(Iso20EvPowerProfile.towardZero(-11_111.7)), -11_111)
+        let large = watts(Iso20EvPowerProfile.towardZero(-123_456.9))
+        XCTAssertTrue(large >= -123_456.9 && large < -123_000, "was \(large)")
+    }
 }

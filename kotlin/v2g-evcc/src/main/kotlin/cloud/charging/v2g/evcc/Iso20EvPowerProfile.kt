@@ -3,6 +3,7 @@ package cloud.charging.v2g.evcc
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.pow
+import kotlin.math.truncate
 
 import cloud.charging.v2g.iso20.common.Dynamic_EVPPTControlModeType
 import cloud.charging.v2g.iso20.common.EVPowerProfileEntryListType
@@ -31,8 +32,13 @@ import cloud.charging.v2g.iso20.common.Scheduled_EVPPTControlModeType
  * So the anchor is the station's latest `TimeStamp`, in whole seconds, and the entries follow the first
  * tuple's charging schedule from then on: one per remaining slot at the lower of the car's target and
  * the slot, a zero entry before the schedule starts, nothing past its end — and a single zero entry if
- * it has already ended. Dynamic mode keeps one hour at the target power, anchored the same way. The car
- * only charges, so a discharging schedule (a lower bound) cannot be undercut and is not consulted.
+ * it has already ended. Dynamic mode keeps one hour at the target power, anchored the same way.
+ *
+ * A car that gives energy back in a Scheduled bidirectional session follows the tuple's
+ * `DischargingSchedule` instead, with negative entries (NOTE 2 to `[V2G20-1010]`): each at the car's
+ * discharge or the slot's, whichever is smaller in size, and zero outside them (`[V2G20-1559]`,
+ * `[V2G20-1811]`). A car that only charges never reads it, since a lower bound cannot be undercut by
+ * entries at or above zero.
  */
 object Iso20EvPowerProfile {
 
@@ -47,8 +53,11 @@ object Iso20EvPowerProfile {
 
     private val zero = RationalNumberType(0, 0)
 
-    /** The profile for `PowerDeliveryReq(Start)`; [seccTimeSeconds] is the station's latest `TimeStamp`. */
-    fun build(scheduleRes: ScheduleExchangeRes, seccTimeSeconds: ULong, dynamic: Boolean): EVPowerProfileType {
+    /** The profile for `PowerDeliveryReq(Start)`; [seccTimeSeconds] is the station's latest `TimeStamp`,
+     *  [dischargeW] the power the car gives back, as a magnitude, when it discharges in a Scheduled
+     *  session whose tuple carries a `DischargingSchedule`, and null when it charges. */
+    fun build(scheduleRes: ScheduleExchangeRes, seccTimeSeconds: ULong, dynamic: Boolean,
+              dischargeW: Double? = null): EVPowerProfileType {
 
         val tuple = if (dynamic) null else scheduleRes.scheduled_SEResControlMode?.scheduleTuple?.firstOrNull()
 
@@ -62,12 +71,27 @@ object Iso20EvPowerProfile {
                 else Scheduled_EVPPTControlModeType(
                     tuple?.scheduleTupleID ?: 1u, PowerToleranceAcceptance.PowerToleranceConfirmed),
             eVPowerProfileEntries = EVPowerProfileEntryListType(
-                if (tuple == null) listOf(PowerScheduleEntryType(UNBOUNDED_DURATION, targetPower, null, null))
-                else follow(tuple.chargingSchedule.powerSchedule, seccTimeSeconds)))
+                when {
+                    tuple == null -> listOf(PowerScheduleEntryType(UNBOUNDED_DURATION, targetPower, null, null))
+                    dischargeW != null && tuple.dischargingSchedule != null ->
+                        follow(tuple.dischargingSchedule!!.powerSchedule, seccTimeSeconds) { dischargeCapped(it, dischargeW) }
+                    else -> follow(tuple.chargingSchedule.powerSchedule, seccTimeSeconds)
+                }))
     }
 
+    /** What a car giving back [dischargeW] may give in the slot of a `DischargingSchedule` active at
+     *  [nowSeconds], as a magnitude: the smaller of the two, and zero when no slot is active then. The
+     *  car's charge-loop setpoint comes from here, so the loop and the profile cannot disagree. */
+    fun dischargeGranted(dischargingSchedule: PowerScheduleType, nowSeconds: ULong, dischargeW: Double): Double =
+        -watts(follow(dischargingSchedule, nowSeconds) { dischargeCapped(it, dischargeW) }[0].power)
+
     /** The entries that follow [schedule] from [nowSeconds] on. */
-    fun follow(schedule: PowerScheduleType, nowSeconds: ULong): List<PowerScheduleEntryType> {
+    fun follow(schedule: PowerScheduleType, nowSeconds: ULong): List<PowerScheduleEntryType> =
+        follow(schedule, nowSeconds, ::capped)
+
+    /** The same, with [power] deciding what each slot's entry carries. */
+    fun follow(schedule: PowerScheduleType, nowSeconds: ULong,
+               power: (PowerScheduleEntryType) -> RationalNumberType): List<PowerScheduleEntryType> {
 
         val entries   = mutableListOf<PowerScheduleEntryType>()
         var slotStart = schedule.timeAnchor / MILLISECONDS_PER_SECOND
@@ -82,7 +106,7 @@ object Iso20EvPowerProfile {
         for (slot in schedule.powerScheduleEntries.powerScheduleEntry) {
             val slotEnd = slotStart + slot.duration
             if (slotEnd > cursor) {
-                entries += PowerScheduleEntryType((slotEnd - cursor).toUInt(), capped(slot), null, null)
+                entries += PowerScheduleEntryType((slotEnd - cursor).toUInt(), power(slot), null, null)
                 cursor = slotEnd
             }
             slotStart = slotEnd
@@ -109,6 +133,23 @@ object Iso20EvPowerProfile {
         }
 
         return if (watts(targetPower) <= watts(limit)) targetPower else limit
+    }
+
+    /** The car's discharge, [dischargeW] as a magnitude, held inside what a `DischargingSchedule` slot
+     *  allows: the negative entry nearer zero. Totals only; a slot above zero, which `[V2G20-1035]` does
+     *  not allow in this schedule, caps the discharge at zero rather than inviting a charge. */
+    fun dischargeCapped(slot: PowerScheduleEntryType, dischargeW: Double): RationalNumberType {
+        val bound = minOf(0.0, watts(slot.power))
+        return towardZero(maxOf(-abs(dischargeW), bound))
+    }
+
+    /** The representable value nearest [watts] on the side of zero, so a negative bound or setpoint is
+     *  never rounded past what it meant. */
+    fun towardZero(watts: Double): RationalNumberType {
+        var exponent = 0
+        while (abs(watts / 10.0.pow(exponent)) > Short.MAX_VALUE)
+            exponent++
+        return RationalNumberType(exponent.toByte(), truncate(watts / 10.0.pow(exponent)).toInt().toShort())
     }
 
     fun watts(value: RationalNumberType): Double = value.value * 10.0.pow(value.exponent.toInt())

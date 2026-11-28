@@ -33,8 +33,12 @@ public enum Iso20EvPowerProfile {
     private static var zero: RationalNumberType { RationalNumberType(exponent: 0, value: 0) }
 
     /// The profile for `PowerDeliveryReq(Start)`; `seccTimeSeconds` is the station's latest `TimeStamp`.
+    /// `dischargeW` is the power the car gives back, as a magnitude, when it discharges in a Scheduled
+    /// session whose tuple carries a `DischargingSchedule`; nil when it charges. Then the entries follow
+    /// that schedule instead, negative (NOTE 2 to `[V2G20-1010]`), each the smaller in size of the car's
+    /// discharge and the slot's (`[V2G20-1559]`), zero outside them (`[V2G20-1811]`).
     public static func build(_ scheduleRes: ScheduleExchangeRes, seccTimeSeconds: UInt64,
-                             dynamic: Bool) -> EVPowerProfileType {
+                             dynamic: Bool, dischargeW: Double? = nil) -> EVPowerProfileType {
 
         let tuple = dynamic ? nil : scheduleRes.scheduled_SEResControlMode?.scheduleTuple.first
 
@@ -47,12 +51,32 @@ public enum Iso20EvPowerProfile {
                 selectedScheduleTupleID: tuple?.scheduleTupleID ?? 1,
                 powerToleranceAcceptance: .PowerToleranceConfirmed),
             eVPowerProfileEntries: EVPowerProfileEntryListType(eVPowerProfileEntry:
-                tuple.map { follow($0.chargingSchedule.powerSchedule, nowSeconds: seccTimeSeconds) }
-                    ?? [PowerScheduleEntryType(duration: unboundedDuration, power: targetPower)]))
+                tuple.map { tuple -> [PowerScheduleEntryType] in
+                    if let giving = dischargeW, let discharging = tuple.dischargingSchedule {
+                        return follow(discharging.powerSchedule, nowSeconds: seccTimeSeconds) {
+                            dischargeCapped($0, dischargeW: giving)
+                        }
+                    }
+                    return follow(tuple.chargingSchedule.powerSchedule, nowSeconds: seccTimeSeconds)
+                } ?? [PowerScheduleEntryType(duration: unboundedDuration, power: targetPower)]))
+    }
+
+    /// What a car giving back `dischargeW` may give in the slot of a `DischargingSchedule` active at
+    /// `nowSeconds`, as a magnitude: the smaller of the two, and zero when no slot is active then. The
+    /// car's charge-loop setpoint comes from here, so the loop and the profile cannot disagree.
+    public static func dischargeGranted(_ dischargingSchedule: PowerScheduleType, nowSeconds: UInt64,
+                                        dischargeW: Double) -> Double {
+        -watts(follow(dischargingSchedule, nowSeconds: nowSeconds) { dischargeCapped($0, dischargeW: dischargeW) }[0].power)
     }
 
     /// The entries that follow `schedule` from `nowSeconds` on.
     public static func follow(_ schedule: PowerScheduleType, nowSeconds: UInt64) -> [PowerScheduleEntryType] {
+        follow(schedule, nowSeconds: nowSeconds, power: capped)
+    }
+
+    /// The same, with `power` deciding what each slot's entry carries.
+    public static func follow(_ schedule: PowerScheduleType, nowSeconds: UInt64,
+                              power: (PowerScheduleEntryType) -> RationalNumberType) -> [PowerScheduleEntryType] {
 
         var entries:   [PowerScheduleEntryType] = []
         var slotStart = schedule.timeAnchor / millisecondsPerSecond
@@ -67,7 +91,7 @@ public enum Iso20EvPowerProfile {
         for slot in schedule.powerScheduleEntries.powerScheduleEntry {
             let slotEnd = slotStart + UInt64(slot.duration)
             if slotEnd > cursor {
-                entries.append(PowerScheduleEntryType(duration: UInt32(slotEnd - cursor), power: capped(slot)))
+                entries.append(PowerScheduleEntryType(duration: UInt32(slotEnd - cursor), power: power(slot)))
                 cursor = slotEnd
             }
             slotStart = slotEnd
@@ -96,6 +120,25 @@ public enum Iso20EvPowerProfile {
         }
 
         return watts(targetPower) <= watts(limit) ? targetPower : limit
+    }
+
+    /// The car's discharge, `dischargeW` as a magnitude, held inside what a `DischargingSchedule` slot
+    /// allows: the negative entry nearer zero. Totals only; a slot above zero, which `[V2G20-1035]` does
+    /// not allow in this schedule, caps the discharge at zero rather than inviting a charge.
+    public static func dischargeCapped(_ slot: PowerScheduleEntryType, dischargeW: Double) -> RationalNumberType {
+        let bound = min(0, watts(slot.power))
+        return towardZero(max(-abs(dischargeW), bound))
+    }
+
+    /// The representable value nearest `watts` on the side of zero, so a negative bound or setpoint is
+    /// never rounded past what it meant.
+    public static func towardZero(_ watts: Double) -> RationalNumberType {
+        var exponent = 0
+        while abs(watts / pow(10.0, Double(exponent))) > Double(Int16.max) {
+            exponent += 1
+        }
+        return RationalNumberType(exponent: Int8(exponent),
+                                  value: Int16((watts / pow(10.0, Double(exponent))).rounded(.towardZero)))
     }
 
     public static func watts(_ value: RationalNumberType) -> Double {

@@ -118,9 +118,29 @@ public final class Evcc20Ac: Evcc20Base {
     /// is its 22 kW offer, and the vehicle draws what it wants inside it.
     private var dischargeTarget: ExiIso20AC.RationalNumberType?
 
-    /// The power this request reports: the station's discharge ask when there is one, else 22 kW.
+    /// The power this request reports: the station's discharge ask when there is one; in a Scheduled
+    /// bidirectional session the discharge this car chose (`scheduledDischargePowerW`), negative and
+    /// rounded towards zero so it stays inside the `DischargingSchedule`, as C#'s
+    /// `Watts(-Math.Floor(giving))`; else 22 kW.
     private var presentActivePower: ExiIso20AC.RationalNumberType {
-        dischargeTarget ?? Self.presentActivePowerDefault
+        if let asked = dischargeTarget { return asked }
+        if let giving = scheduledDischargeW { return Self.scaledWatts(-giving.rounded(.down)) }
+        return Self.presentActivePowerDefault
+    }
+
+    /// A port of the C# `Evcc20Base.ScaledRational`: rounded half to even, then scaled by tens until it
+    /// fits an Int16, at most 10^3.
+    private static func scaledWatts(_ amount: Double) -> ExiIso20AC.RationalNumberType {
+        var exponent: Int8 = 0
+        var value          = amount.rounded(.toNearestOrEven)
+        while abs(value) > Double(Int16.max) && exponent < 3 {
+            value /= 10
+            exponent += 1
+        }
+        if abs(value) > Double(Int16.max) {
+            value = value < 0 ? -Double(Int16.max) : Double(Int16.max)
+        }
+        return rat(Int16(value.rounded(.toNearestOrEven)), exponent)
     }
 
     /// The discharge the station asks for in `response`, held inside this vehicle's own 22 kW; nil in

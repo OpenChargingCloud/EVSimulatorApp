@@ -106,7 +106,7 @@ public class Evcc20Dc: Evcc20Base {
             // Scheduled's limits are all optional, so these two arms differ only in the discharge
             // envelope, which is the whole of what makes the request bidirectional, hence stated.
             controlMode = BPT_Scheduled_DC_CLReqControlModeType(
-                eVTargetCurrent:           Self.rat(120),
+                eVTargetCurrent:           scheduledBptTargetCurrent,
                 eVTargetVoltage:           Self.rat(400),
                 eVMaximumDischargePower:   Self.discharging(Self.rat(5_000, 1)),   // 50 kW, the declared envelope
                 eVMinimumDischargePower:   Self.discharging(Self.rat(0)),
@@ -156,6 +156,16 @@ public class Evcc20Dc: Evcc20Base {
                                              eVProcessing: ExiIso20DC.Processing.Finished)
         let (set, message) = try exchangeRaw(.iso20DC, DCCodec.encode(request))
         let _: DC_WeldingDetectionRes = try expect(set, message, .iso20DC)
+    }
+
+    /// The setpoint of a **Scheduled bidirectional** loop: negative while the car gives energy back
+    /// (`scheduledDischargePowerW`), the charging 120 A otherwise. A port of the C#
+    /// `Evcc20Dc.ScheduledBptTargetCurrent`: the granted discharge at the loop's 400 V, rounded towards
+    /// zero so the power it stands for is never above what the `DischargingSchedule` allows
+    /// (`[V2G20-1547]`), and held inside the declared 200 A envelope.
+    private var scheduledBptTargetCurrent: ExiIso20DC.RationalNumberType {
+        guard let watts = scheduledDischargeW else { return Self.rat(120) }
+        return Self.rat(Int16(-min(200, (watts / 400).rounded(.down))))
     }
 
     /// (value, exponent) as in the C# helper; the generated type takes (exponent, value).
