@@ -19,6 +19,6 @@
     "@open-charging-cloud/capacitor-ev-simulator": "file:../capacitor"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.3"
+    "@capacitor/cli": "^8.7.1"
   }
 }
