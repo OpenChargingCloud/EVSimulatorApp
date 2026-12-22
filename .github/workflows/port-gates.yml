@@ -20,11 +20,16 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Leave empty. Set by the macos job, the commit to build on macOS only.
+        type: string
 
 jobs:
 
   jvm-and-node:
     name: Kotlin · TypeScript · Capacitor · app
+    if: ${{ !inputs.macos }}
     runs-on: ubuntu-latest
     steps:
 
@@ -47,12 +52,27 @@ jobs:
       - run: bash tools/port-gates.sh kotlin typescript capacitor app
 
   swift:
+    # Not part of a normal run: the macos job starts it as a run of its own, with
+    # the commit in inputs.macos.
     name: Swift
+    if: ${{ inputs.macos }}
     runs-on: macos-latest
     steps:
 
       - uses: actions/checkout@v7
         with:
+          # Empty in a normal run, which means the commit of the run.
+          ref: ${{ inputs.macos }}
           submodules: recursive
 
       - run: bash tools/port-gates.sh swift
+
+  macos:
+    # GitHub does not always have a macOS runner free. Then macOS is skipped with
+    # a warning; a Swift gate that ran and failed fails this job.
+    if: ${{ !inputs.macos }}
+    permissions:
+      actions: write
+    uses: ./.github/workflows/macos-if-available.yml
+    with:
+      workflow: port-gates.yml
