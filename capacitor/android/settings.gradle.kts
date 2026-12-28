@@ -23,7 +23,7 @@ pluginManagement {
 
     plugins {
         id("com.android.library")        version "8.13.2"
-        id("org.jetbrains.kotlin.android") version "2.4.21"
+        id("org.jetbrains.kotlin.android") version "2.5.0"
     }
 }
 
