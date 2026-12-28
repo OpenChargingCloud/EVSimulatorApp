@@ -35,11 +35,12 @@ public struct Iso20TariffResult: Equatable, Sendable {
 /// honest station that does not sign looks like, so the mistake never shows from the outside. The
 /// corpus carries the same schedule in both positions for that reason.
 ///
-/// ## One reference, and no second grammar
+/// ## One reference, and both encodings of the SignedInfo
 ///
-/// Unlike ``Iso2TariffCheck`` this attempts ISO's grammar alone, mirroring C#. The counterparty that
-/// signs under Josev's standalone grammar emits no price schedule at all, so a second attempt would be
-/// code no counterparty exercises. Written down because the asymmetry otherwise reads as an oversight.
+/// The signature is accepted over the `SignedInfo` as the schema of XMLDSig alone encodes it, which is
+/// what the standard asks for, and as the message set's grammar does, which is what our own station
+/// signed before 2026-12-28. See `XmlDsigInterop.verifyStation20`. Unlike ``Iso2TariffCheck`` the
+/// result does not say which of them it was, mirroring C#.
 public enum Iso20PriceScheduleCheck {
 
     /// The signed price schedule a response carries, from whichever control mode holds it.
@@ -81,14 +82,12 @@ public enum Iso20PriceScheduleCheck {
             return Iso20TariffResult(signaturePresent: true, digestOk: digestOk, signatureOk: false)
         }
 
-        // `verify` throws when the SignedInfo declares an algorithm other than #ecdsa-sha512 — Ed448,
-        // say. C# has no such guard and simply fails the ECDSA check, so a mismatch lands on `false`
-        // either way and the ports agree with it. It is a real limit of this three-field result: it
-        // cannot say "signed with something I do not implement" apart from "signed badly", and only
-        // the -2 result's grammar field can.
-        let signatureOk = (try? V2GSignature.verify(signature.signedInfo,
-                                                    signature: signature.signatureValue.value,
-                                                    with: key)) ?? false
+        // A SignedInfo that declares an algorithm other than #ecdsa-sha512 — Ed448, say — is `false`.
+        // It is a real limit of this three-field result: it cannot say "signed with something I do not
+        // implement" apart from "signed badly", and only the -2 result's grammar field can.
+        let signatureOk = XmlDsigInterop.verifyStation20(signature.signedInfo,
+                                                         signature.signatureValue.value,
+                                                         key)
 
         return Iso20TariffResult(signaturePresent: true, digestOk: digestOk, signatureOk: signatureOk)
     }

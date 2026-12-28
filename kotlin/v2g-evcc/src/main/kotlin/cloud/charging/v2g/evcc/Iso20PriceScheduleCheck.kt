@@ -41,11 +41,12 @@ data class Iso20TariffResult(
  * station that does not sign looks like, so the mistake never shows from the outside. The corpus
  * carries the same schedule in both positions for that reason.
  *
- * ## One reference, and no second grammar
+ * ## One reference, and both encodings of the SignedInfo
  *
- * Unlike [Iso2TariffCheck] this attempts ISO's grammar alone, mirroring C#. The counterparty that signs
- * under Josev's standalone grammar emits no price schedule at all, so a second attempt would be code no
- * counterparty exercises. Written down because the asymmetry otherwise reads as an oversight.
+ * The signature is accepted over the `SignedInfo` as the schema of XMLDSig alone encodes it, which is
+ * what the standard asks for, and as the message set's grammar does, which is what our own station
+ * signed before 2026-12-28. See [XmlDsigInterop.verifyStation20]. Unlike [Iso2TariffCheck] the result
+ * does not say which of them it was, mirroring C#.
  */
 object Iso20PriceScheduleCheck {
 
@@ -90,7 +91,7 @@ object Iso20PriceScheduleCheck {
         if (verifyKey == null)
             return Iso20TariffResult(signaturePresent = true, digestOk = digestOk, signatureOk = false)
 
-        val signatureOk = V2GSignature.verify(
+        val signatureOk = XmlDsigInterop.verifyStation20(
             headerSignature.signedInfo, headerSignature.signatureValue.value, verifyKey)
 
         return Iso20TariffResult(signaturePresent = true, digestOk = digestOk, signatureOk = signatureOk)

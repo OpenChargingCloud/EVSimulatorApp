@@ -19,6 +19,12 @@ they must change when somebody means them to and never as a side effect of a tes
 | `Tariff.signature.vectors.json` | `TariffSignatureCorpusTests.RegenerateTheCorpus` |
 | `PriceSchedule.signature.vectors.json` | `PriceScheduleSignatureCorpusTests.RegenerateTheCorpus` |
 | `Contract.provisioning.vectors.json` | `ContractProvisioningCorpusTests.RegenerateTheCorpus` |
+| `Standalone.signature.vectors.json` | by hand, with WWCP_ISO15118 `052f736` — see below |
+
+`Standalone.signature.vectors.json` has the -20 price schedules and contracts of the two files above it
+once more, with the `SignedInfo` signed as [V2G20-1449] has it. They have the form our station used until
+2026-12-28, and a car has to accept both. The conformance repository still follows a WWCP_ISO15118 that
+does not, so its regenerators cannot write these yet; once it moves, the cases belong into those files.
 
 ## Two kinds of file, and they are not interchangeable
 
