@@ -43,12 +43,10 @@ data class Iso20ContractVerdict(
  * this message does not contain. The corpus case `iso20/install-wrong-uri` is exactly that, and a
  * verifier reading `reference[0]` passes it.
  *
- * ## ISO's grammar alone
+ * ## Both encodings of the SignedInfo
  *
- * As with [Iso20PriceScheduleCheck], and for the same reason: the counterparty that signs under Josev's
- * standalone grammar does not implement -20 provisioning at all, so a second attempt here would be code
- * no counterparty exercises. The *request* direction is different — a foreign EVCC really can arrive
- * signing Josev-style — but that is the SECC's problem and this port has no SECC.
+ * As with [Iso20PriceScheduleCheck]: the one of the standard, and the one our own station used before
+ * 2026-12-28. See [XmlDsigInterop.verifyStation20].
  */
 object Iso20ContractCheck {
 
@@ -75,7 +73,8 @@ object Iso20ContractCheck {
 
         val cpsKey = publicKeyOf(res.cPSCertificateChain.certificate)
         val signatureOk = cpsKey != null &&
-            V2GSignature.verify(headerSignature.signedInfo, headerSignature.signatureValue.value, cpsKey)
+            XmlDsigInterop.verifyStation20(
+                headerSignature.signedInfo, headerSignature.signatureValue.value, cpsKey)
 
         return Iso20ContractVerdict(true, references, digestOk, signatureOk)
     }

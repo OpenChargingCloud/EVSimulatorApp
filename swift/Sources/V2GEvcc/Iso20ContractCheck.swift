@@ -42,12 +42,10 @@ public struct Iso20ContractVerdict: Equatable, Sendable {
 /// element this message does not contain. The corpus case `iso20/install-wrong-uri` is exactly that,
 /// and a verifier reading `reference[0]` passes it.
 ///
-/// ## ISO's grammar alone
+/// ## Both encodings of the SignedInfo
 ///
-/// As with ``Iso20PriceScheduleCheck``, and for the same reason: the counterparty that signs under
-/// Josev's standalone grammar does not implement -20 provisioning at all, so a second attempt here
-/// would be code no counterparty exercises. The *request* direction is different — a foreign EVCC
-/// really can arrive signing Josev-style — but that is the SECC's problem and this port has no SECC.
+/// As with ``Iso20PriceScheduleCheck``: the one of the standard, and the one our own station used
+/// before 2026-12-28. See `XmlDsigInterop.verifyStation20`.
 public enum Iso20ContractCheck {
 
     /// Evaluates a certificate-installation response against the header signature it arrived with.
@@ -74,9 +72,9 @@ public enum Iso20ContractCheck {
         var signatureOk = false
         if let leaf = try? V2GCertificate(der: res.cPSCertificateChain.certificate),
            let cpsKey = leaf.p521VerificationKey {
-            signatureOk = (try? V2GSignature.verify(signature.signedInfo,
-                                                    signature: signature.signatureValue.value,
-                                                    with: cpsKey)) ?? false
+            signatureOk = XmlDsigInterop.verifyStation20(signature.signedInfo,
+                                                         signature.signatureValue.value,
+                                                         cpsKey)
         }
 
         return Iso20ContractVerdict(signaturePresent: true, references: references,

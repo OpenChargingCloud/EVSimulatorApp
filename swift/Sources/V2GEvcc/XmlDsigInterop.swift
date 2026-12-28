@@ -249,6 +249,26 @@ enum XmlDsigInterop {
         }
     }
 
+    /// Verifies what a -20 station signed: a price schedule, or a contract it hands out.
+    ///
+    /// [V2G20-1449] has the `SignedInfo` encoded with the schema of XMLDSig alone, and our station
+    /// signs that. Until 2026-12-28 it signed the encoding under the message set's own grammar, as
+    /// cbV2G-based stations may, so that form is accepted as well. Only the encoding is lenient: a
+    /// signature in either form has to declare the algorithm of the standard.
+    ///
+    /// `V2GSignature.verify` throws when the `SignedInfo` declares another algorithm — Ed448, say.
+    /// That is `false` here, as it is in C# and Kotlin, where the ECDSA check simply fails.
+    static func verifyStation20(_ signedInfo: ExiIso20Common.SignedInfoType, _ signatureValue: [UInt8],
+                                _ publicKey: P521.Signing.PublicKey) -> Bool {
+        let declared = signedInfo.signatureMethod.algorithm
+        if declared == XmlDsigSuite.iso20.signatureMethod,
+           verify(standaloneOctets(signedInfo), signatureValue, publicKey, signatureMethod: declared) {
+            return true
+        }
+        return (try? ExiIso20Common.V2GSignature.verify(signedInfo, signature: signatureValue,
+                                                        with: publicKey)) ?? false
+    }
+
     /// The P-521 half, which arrived with contract provisioning. The digest is the declaration's,
     /// never the curve's: handing the octets to CryptoKit would hash them with SHA-512 whatever the
     /// `SignedInfo` says. See ``V2GSigner/signature(over:hash:)`` for the same point on the signing side.

@@ -34,6 +34,7 @@ import cloud.charging.v2g.iso20.common.SignatureValueType as CSignatureValueType
 import cloud.charging.v2g.iso20.common.SignedInfoType as CSignedInfoType
 import cloud.charging.v2g.iso20.common.TransformType as CTransformType
 import cloud.charging.v2g.iso20.common.TransformsType as CTransformsType
+import cloud.charging.v2g.iso20.common.V2GSignature as CV2GSignature
 
 /**
  * Signing a Plug & Charge request, in the form a live Josev peer produces and accepts.
@@ -163,6 +164,21 @@ internal object XmlDsigInterop {
                 update(octets)
             }.verify(signatureValue)
         }.getOrDefault(false)
+    }
+
+    /**
+     * Verifies what a -20 station signed: a price schedule, or a contract it hands out.
+     *
+     * [V2G20-1449] has the `SignedInfo` encoded with the schema of XMLDSig alone, and our station
+     * signs that. Until 2026-12-28 it signed the encoding under the message set's own grammar, as
+     * cbV2G-based stations may, so that form is accepted as well. Only the encoding is lenient: a
+     * signature in the form of the standard has to declare the algorithm of the standard too.
+     */
+    fun verifyStation20(signedInfo: CSignedInfoType, signatureValue: ByteArray, publicKey: PublicKey): Boolean {
+        val declared = signedInfo.signatureMethod.algorithm
+        return (declared == XmlDsigSuite.Iso20.signatureMethod &&
+                    verify(standaloneOctets(signedInfo), signatureValue, publicKey, declared)) ||
+               CV2GSignature.verify(signedInfo, signatureValue, publicKey)
     }
 }
 

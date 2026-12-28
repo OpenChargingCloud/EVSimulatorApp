@@ -44,7 +44,8 @@ final class ContractProvisioningTests: XCTestCase {
         bytes.map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func corpus(_ set: String) throws -> [Case] {
+    private static func corpus(_ set: String,
+                               of name: String = "Contract.provisioning") throws -> [Case] {
 
         var dir = URL(fileURLWithPath: #filePath)
         for _ in 0..<12 {
@@ -53,7 +54,7 @@ final class ContractProvisioningTests: XCTestCase {
                 dir.appendingPathComponent("EVSimulatorApp.slnx").path) { break }
         }
 
-        let url = dir.appendingPathComponent("vectors/Contract.provisioning.vectors.json")
+        let url = dir.appendingPathComponent("vectors/\(name).vectors.json")
         guard let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any],
               let raw = json[set] as? [[String: Any]]
         else { throw XCTSkip("contract-provisioning corpus not found at \(url.path)") }
@@ -183,6 +184,29 @@ final class ContractProvisioningTests: XCTestCase {
             XCTAssertEqual(verdict.digestOk,         c.expected["digestOk"] as! Bool,         "\(c.name): digestOk")
             XCTAssertEqual(verdict.signatureOk,      c.expected["signatureOk"] as! Bool,      "\(c.name): signatureOk")
         }
+    }
+
+    /// The same answers, signed the way ISO 15118-20 has it: over the `SignedInfo` as the schema of
+    /// XMLDSig alone encodes it. The cases above have the older form, and both have to pass.
+    func testAnIso20ContractSignedInTheFormOfTheStandardReachesTheSameVerdict() throws {
+
+        let cases = try Self.corpus("iso20", of: "Standalone.signature")
+
+        for c in cases {
+
+            let res = try XCTUnwrap(try CommonMessagesCodec.decodeAny(c.frame) as? CertificateInstallationRes, c.name)
+
+            XCTAssertEqual(Iso20ContractCheck.evaluate(res, headerSignature: res.header.signature),
+                           Iso20ContractVerdict(signaturePresent: c.expected["signaturePresent"] as! Bool,
+                                                references:       c.expected["references"] as! Int,
+                                                digestOk:         c.expected["digestOk"] as! Bool,
+                                                signatureOk:      c.expected["signatureOk"] as! Bool),
+                           "\(c.name)")
+        }
+
+        XCTAssertEqual(Set(cases.map(\.name)),
+                       ["install-standalone", "install-standalone-digest-tampered",
+                        "install-standalone-wrong-key"])
     }
 
     /// The -20 half of the load-bearing check — and the one place the two protocols differ in outcome

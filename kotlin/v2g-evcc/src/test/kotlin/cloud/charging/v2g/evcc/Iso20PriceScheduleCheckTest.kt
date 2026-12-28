@@ -58,17 +58,17 @@ class Iso20PriceScheduleCheckTest {
                         BigInteger(key.get("y").asString, 16)),
                 p521))
 
-    private fun corpus(): List<Case> {
+    private fun corpus(name: String = "PriceSchedule.signature", set: String = "cases"): List<Case> {
 
         var dir = File(".").absoluteFile
         while (!File(dir, "EVSimulatorApp.slnx").isFile)
             dir = dir.parentFile ?: error("repository root not found")
 
-        val file = File(dir, "vectors/PriceSchedule.signature.vectors.json")
+        val file = File(dir, "vectors/$name.vectors.json")
         require(file.isFile) { "price-schedule corpus not found at $file" }
 
         return JsonParser.parseString(file.readText()).asJsonObject
-            .getAsJsonArray("cases").map { element ->
+            .getAsJsonArray(set).map { element ->
 
                 val c = element.asJsonObject
                 val key = c.get("verifyKey")
@@ -97,6 +97,25 @@ class Iso20PriceScheduleCheckTest {
             val verdict = Iso20PriceScheduleCheck.evaluate(res, res.header.signature, c.verifyKey)
             assertEquals(c.expected, verdict, c.name)
         }
+    }
+
+    /**
+     * The same offers, signed the way ISO 15118-20 has it: over the `SignedInfo` as the schema of XMLDSig
+     * alone encodes it. The cases above have the older form, and both have to pass.
+     */
+    @Test
+    fun `a schedule signed in the form of the standard reaches the same verdict`() {
+
+        val cases = corpus("Standalone.signature", "priceSchedule")
+
+        for (c in cases) {
+            val res = CommonMessagesCodec.decodeAny(c.frame) as ScheduleExchangeRes
+            assertEquals(c.expected, Iso20PriceScheduleCheck.evaluate(res, res.header.signature, c.verifyKey), c.name)
+        }
+
+        assertEquals(setOf("standalone-scheduled", "standalone-dynamic", "standalone-digest-tampered",
+                           "standalone-wrong-key", "standalone-no-verify-key", "standalone-sha256"),
+                     cases.map { it.name }.toSet())
     }
 
     /** The offer with nothing to verify produces no verdict — not a failing one. */

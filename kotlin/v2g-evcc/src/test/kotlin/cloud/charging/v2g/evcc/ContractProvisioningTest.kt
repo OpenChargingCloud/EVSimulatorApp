@@ -60,13 +60,13 @@ class ContractProvisioningTest {
         return hexString(d)
     }
 
-    private fun corpus(set: String): List<Case> {
+    private fun corpus(set: String, name: String = "Contract.provisioning"): List<Case> {
 
         var dir = File(".").absoluteFile
         while (!File(dir, "EVSimulatorApp.slnx").isFile)
             dir = dir.parentFile ?: error("repository root not found")
 
-        val file = File(dir, "vectors/Contract.provisioning.vectors.json")
+        val file = File(dir, "vectors/$name.vectors.json")
         require(file.isFile) { "contract-provisioning corpus not found at $file" }
 
         return JsonParser.parseString(file.readText()).asJsonObject
@@ -205,6 +205,31 @@ class ContractProvisioningTest {
             assertEquals(c.expected.get("digestOk").asBoolean,         verdict.digestOk,         "${c.name}: digestOk")
             assertEquals(c.expected.get("signatureOk").asBoolean,      verdict.signatureOk,      "${c.name}: signatureOk")
         }
+    }
+
+    /**
+     * The same answers, signed the way ISO 15118-20 has it: over the `SignedInfo` as the schema of XMLDSig
+     * alone encodes it. The cases above have the older form, and both have to pass.
+     */
+    @Test
+    fun `a -20 contract signed in the form of the standard reaches the same verdict`() {
+
+        val cases = corpus("iso20", "Standalone.signature")
+
+        for (c in cases) {
+
+            val res = CommonMessagesCodec.decodeAny(c.frame) as CertificateInstallationRes
+
+            assertEquals(Iso20ContractVerdict(signaturePresent = c.expected.get("signaturePresent").asBoolean,
+                                              references       = c.expected.get("references").asInt,
+                                              digestOk         = c.expected.get("digestOk").asBoolean,
+                                              signatureOk      = c.expected.get("signatureOk").asBoolean),
+                         Iso20ContractCheck.evaluate(res, res.header.signature),
+                         c.name)
+        }
+
+        assertEquals(setOf("install-standalone", "install-standalone-digest-tampered", "install-standalone-wrong-key"),
+                     cases.map { it.name }.toSet())
     }
 
     /**
