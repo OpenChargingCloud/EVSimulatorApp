@@ -46,10 +46,11 @@ class Evcc2EnergyTransferModeTest {
         ScriptedStation.framed(MessageSet.Iso15118_2, Iso15118_2Codec.encode(
             V2G_Message(MessageHeaderType(sessionId, notification = null, signature = null), BodyType(body))))
 
-    private fun discovery(offered: List<EnergyTransferMode>, serviceId: UShort = 1u) =
+    private fun discovery(offered: List<EnergyTransferMode>, serviceId: UShort = 1u,
+                          payment: PaymentOption = PaymentOption.ExternalPayment) =
         ServiceDiscoveryResType(
             ResponseCode.OK,
-            PaymentOptionListType(listOf(PaymentOption.ExternalPayment)),
+            PaymentOptionListType(listOf(payment)),
             ChargeServiceType(serviceId, serviceName = null, serviceCategory = ServiceCategory.EVCharging,
                               serviceScope = null, freeService = true,
                               supportedEnergyTransferMode = SupportedEnergyTransferModeType(offered)),
@@ -142,6 +143,27 @@ class Evcc2EnergyTransferModeTest {
 
         assertEquals(7u.toUShort(), selection.selectedServiceList.selectedService.single().serviceID,
             "the EV selected the station's ChargeService id, not the 1 it used to hard-code")
+    }
+
+
+    /** The payment option is the station's to offer as well — C#'s `ACarSelectsNothingThatIsNotOffered`.
+     *  A car without a contract used to select external payment at a station offering only `Contract`. */
+    @Test
+    fun aCarWithoutAContractStopsWhereOnlyContractIsOffered() {
+
+        val station = ScriptedStation(
+            ScriptedStation.sapOk(),
+            res(SessionSetupResType(ResponseCode.OK_NewSessionEstablished, "DE*ABC*E1", null)),
+            res(discovery(listOf(EnergyTransferMode.AC_three_phase_core), payment = PaymentOption.Contract)))
+
+        SapHandshake.runEvccSide(station.stream, ProtocolVariant.Iso15118_2, PowerMode.Ac)
+        val thrown = assertFailsWith<SessionAborted> {
+            Evcc2(station.stream, PowerMode.Ac, pollDelay = { }).run()
+        }
+
+        assertContains(thrown.message!!, "offered: Contract")
+        assertContains(thrown.message!!, "no contract")
+        assertEquals(2, station.sessionRequestPayloads().size, "SessionSetup and ServiceDiscovery, no selection")
     }
 
 }
