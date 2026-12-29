@@ -92,8 +92,8 @@ public enum JsonPrimitives {
     /// Not a number, and this is the one place the format deliberately departs from the obvious
     /// encoding. JSON has no integers — only doubles — and the JSON-LD side of this bridge is
     /// consumed by JavaScript, where every number above 2^53 is silently rounded. ISO 15118 reaches
-    /// past it: `X509SerialNumber` is an `xs:long` and real certificate serials use the full range,
-    /// and `TimeAnchor`/`TimeStamp` are `xs:unsignedLong`.
+    /// past it: `TimeAnchor` and `TimeStamp` are `xs:unsignedLong`, and `X509SerialNumber` is an
+    /// `xs:integer`, for which see ``integer(_:_:_:)``.
     ///
     /// The corruption would be silent, would not reproduce here, and would appear only on a phone,
     /// as a certificate that fails to verify.
@@ -107,6 +107,15 @@ public enum JsonPrimitives {
     public static func uint64(_ node: JsonValue, _ property: String, _ owner: String) throws -> UInt64 {
         guard let value = UInt64(try stringValue(node, property, owner)) else {
             throw JsonLdError("\(owner).\(property) is not an unsigned 64-bit integer.")
+        }
+        return value
+    }
+
+    /// An `xs:integer`, such as the serial number of a certificate. A string for the reason
+    /// ``int64(_:_:_:)`` gives, and here a double would not even come close.
+    public static func integer(_ node: JsonValue, _ property: String, _ owner: String) throws -> ExiInteger {
+        guard let value = ExiInteger(try stringValue(node, property, owner)) else {
+            throw JsonLdError("\(owner).\(property) is not an integer.")
         }
         return value
     }
@@ -145,6 +154,7 @@ public enum JsonPrimitives {
 
     public static func fromInt64(_ value: Int64)   -> String { String(value) }
     public static func fromUInt64(_ value: UInt64) -> String { String(value) }
+    public static func fromInteger(_ value: ExiInteger) -> String { value.description }
 
     /// An enumeration, by **case name**.
     ///

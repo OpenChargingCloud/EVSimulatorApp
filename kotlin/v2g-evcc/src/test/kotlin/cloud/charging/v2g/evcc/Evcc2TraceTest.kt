@@ -549,9 +549,9 @@ class Evcc2TraceTest {
         assertTrue(tariff.signaturePresent)
         assertTrue(tariff.digestOk, "each SalesTariff must digest to its own Reference")
         assertTrue(tariff.signatureOk)
-        assertEquals("iso2-msgdef", tariff.signatureGrammar,
-            "our own station signs under ISO's grammar; xmldsig-standalone here would mean the " +
-            "recording was made against a Josev-shaped signer")
+        assertEquals("xmldsig-standalone", tariff.signatureGrammar,
+            "our own station signs in the form of [V2G2-1020]; iso2-msgdef here would mean the " +
+            "recording is from before 2026-12-28")
 
         // Tuple 2 averages EPriceLevel 1.5 against tuple 1's 2.5, and carries two PMax steps.
         assertEquals(2u.toUByte(), tariff.chosenTupleId, "a price-aware EV takes the cheaper tuple")

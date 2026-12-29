@@ -367,6 +367,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
         {
             PrimitiveKind.Int64  => $"JsonValue.of(JsonPrimitives.fromInt64({access}))",
             PrimitiveKind.UInt64 => $"JsonValue.of(JsonPrimitives.fromUInt64({access}))",
+            PrimitiveKind.Integer => $"JsonValue.of(JsonPrimitives.fromInteger({access}))",
             PrimitiveKind.Binary => $"JsonValue.of(JsonPrimitives.toHex({access}))",
             _                    => $"JsonValue.of({access})",
         };
@@ -410,6 +411,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                 PrimitiveKind.UInt16 => "uint16",
                 PrimitiveKind.UInt32 => "uint32",
                 PrimitiveKind.UInt64 => "uint64",
+                PrimitiveKind.Integer => "integer",
                 PrimitiveKind.String => "stringValue",
                 PrimitiveKind.Binary => "binary",
                 _ => throw new NotSupportedException($"Swift JSON back end: primitive '{kind}'."),
@@ -497,6 +499,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                 PrimitiveKind.UInt16 => "UInt16",
                 PrimitiveKind.UInt32 => "UInt32",
                 PrimitiveKind.UInt64 => "UInt64",
+                PrimitiveKind.Integer => "ExiInteger",
                 PrimitiveKind.String => "String",
                 PrimitiveKind.Binary => "[UInt8]",
                 _ => throw new NotSupportedException($"Swift JSON back end: primitive {p.Kind}."),

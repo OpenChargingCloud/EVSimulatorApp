@@ -17,14 +17,14 @@
 // limitations under the License.
 // Schema target namespace: cloud.charging.v2g.iso2
 
-import { BitReader, BitWriter, ExiError } from "../runtime/index.ts";
+import { BitReader, BitWriter, ExiError, ExiPrimitives } from "../runtime/index.ts";
 import { AuthorizationReqType, encodeAuthorizationReqType, decodeAuthorizationReqType } from "./AuthorizationReqType.ts";
 import { CertificateChainType, encodeCertificateChainType, decodeCertificateChainType } from "./CertificateChainType.ts";
 import { CertificateInstallationReqType, encodeCertificateInstallationReqType, decodeCertificateInstallationReqType } from "./CertificateInstallationReqType.ts";
 import { CertificateUpdateReqType, encodeCertificateUpdateReqType, decodeCertificateUpdateReqType } from "./CertificateUpdateReqType.ts";
 import { ContractSignatureEncryptedPrivateKeyType, encodeContractSignatureEncryptedPrivateKeyType, decodeContractSignatureEncryptedPrivateKeyType } from "./ContractSignatureEncryptedPrivateKeyType.ts";
 import { DiffieHellmanPublickeyType, encodeDiffieHellmanPublickeyType, decodeDiffieHellmanPublickeyType } from "./DiffieHellmanPublickeyType.ts";
-import { EMAIDType, encodeEMAIDType, decodeEMAIDType } from "./EMAIDType.ts";
+import { EMAIDType } from "./EMAIDType.ts";
 import { MeteringReceiptReqType, encodeMeteringReceiptReqType, decodeMeteringReceiptReqType } from "./MeteringReceiptReqType.ts";
 import { SalesTariffType, encodeSalesTariffType, decodeSalesTariffType } from "./SalesTariffType.ts";
 import { SignedInfoType, encodeSignedInfoType, decodeSignedInfoType } from "./SignedInfoType.ts";
@@ -178,7 +178,11 @@ export const Iso15118_2Codec = {
         const w = new BitWriter();
         w.writeBits(0x80, 8);
         w.writeBits(236, 8);   // fragment SE(eMAID)
-        encodeEMAIDType(w, content);
+        w.writeBits(4, 9);   // AT(Id), element fragment grammar
+        ExiPrimitives.writeStringValue(w, content.id);
+        w.writeBits(256, 9);   // CH
+        ExiPrimitives.writeStringValue(w, content.value);
+        w.writeBits(244, 8);   // element EE
         w.writeBits(244, 8);   // End Fragment (ED)
         w.alignToByte();
         return w.bytes;
@@ -188,7 +192,17 @@ export const Iso15118_2Codec = {
         if (src.length === 0 || src[0] !== 0x80) throw ExiError.invalidHeader();
         const r = new BitReader(src, 1);
         if (r.readBits(8) !== 236) throw ExiError.invalidEventCode("not a eMAID fragment");
-        const result = decodeEMAIDType(r);
+        let _id: string | null = null;
+        let _code = r.readBits(9);
+        if (_code === 4) {
+            _id = ExiPrimitives.readStringValue(r, "Id");
+            _code = r.readBits(9);
+        }
+        if (_id === null) throw ExiError.invalidEventCode("missing attribute Id");
+        if (_code !== 256) throw ExiError.invalidEventCode("eMAID fragment");
+        const _value = ExiPrimitives.readStringValue(r, "Value");
+        if (r.readBits(8) !== 244) throw ExiError.invalidEventCode("eMAID fragment");
+        const result = new EMAIDType(_id, _value);
         if (r.readBits(8) !== 244) throw ExiError.invalidEventCode("missing End Fragment");
         return result;
     },

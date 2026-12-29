@@ -104,11 +104,12 @@ final class Iso2TariffCheckTests: XCTestCase {
         }
     }
 
-    /// The one case that is a *conformance* statement rather than an interop one: ISO's own grammar.
-    /// Split out so a regression there is not reported as "some case failed".
-    func testTheIsoGrammarCaseVerifiesUnderIsoGrammar() throws {
-        guard let c = try Self.corpus().first(where: { $0.name == "signed-msgdef" })
-        else { return XCTFail("the signed-msgdef case is gone") }
+    /// The one case that is a *conformance* statement rather than an interop one: the `SignedInfo` as the
+    /// schema of XMLDSig alone encodes it ([V2G2-1020]). Split out so a regression there is not reported
+    /// as "some case failed".
+    func testTheFormOfTheStandardVerifiesUnderItsGrammar() throws {
+        guard let c = try Self.corpus().first(where: { $0.name == "signed-standalone" })
+        else { return XCTFail("the signed-standalone case is gone") }
 
         let message = try Iso15118_2Codec.decodeAny(c.frame) as! V2G_Message
         let body    = message.body.bodyElement as! ChargeParameterDiscoveryResType
@@ -117,7 +118,7 @@ final class Iso2TariffCheckTests: XCTestCase {
                                                headerSignature: message.header.signature,
                                                verifyKey: c.verifyKey)
 
-        XCTAssertEqual(verdict.signatureGrammar, "iso2-msgdef")
+        XCTAssertEqual(verdict.signatureGrammar, "xmldsig-standalone")
         XCTAssertTrue(verdict.digestOk)
         XCTAssertTrue(verdict.signatureOk)
     }

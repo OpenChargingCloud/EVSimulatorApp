@@ -36,7 +36,7 @@ export function encodeX509IssuerSerialType(w: BitWriter, msg: X509IssuerSerialTy
     w.writeBits(0, 1)   // child EE
     w.writeBits(0, 1)   // SE
     w.writeBits(0, 1)   // value-start
-    ExiPrimitives.writeSignedInteger(w, msg.x509SerialNumber);
+    ExiPrimitives.writeInteger(w, msg.x509SerialNumber);
     w.writeBits(0, 1)   // child EE
     w.writeBits(0, 1)   // element EE
 }
@@ -48,7 +48,7 @@ export function decodeX509IssuerSerialType(r: BitReader): X509IssuerSerialType {
     r.readBits(1)   // child EE
     r.readBits(1)   // SE
     r.readBits(1)   // value-start
-    const _x509SerialNumber = ExiPrimitives.readSignedInteger(r)
+    const _x509SerialNumber = ExiPrimitives.readInteger(r)
     r.readBits(1)   // child EE
     r.readBits(1)   // element EE
     return new X509IssuerSerialType(_x509IssuerName, _x509SerialNumber);

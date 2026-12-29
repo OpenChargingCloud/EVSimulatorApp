@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import V2GCertificates
 import V2GMetering
 import ExiIso20AC
 import ExiIso20Common
@@ -664,7 +665,9 @@ open class Evcc20Base {
     ///
     /// One reference where -2 has four, and no certificate check behind the unwrap: -20 signs the
     /// whole `SignedInstallationData` as a unit, and its AES-GCM tag refuses a wrong key outright.
-    /// See ``Iso20ContractCheck`` and ``ContractProvisioning20``.
+    /// That tag also covers for whom the key is and what it belongs to, which is why the unwrap needs
+    /// the car's PCID and the certificate the key came with. See ``Iso20ContractCheck`` and
+    /// ``ContractProvisioning20``.
     private func runCertificateInstallation(_ oem: CertInstallEvccOptions) throws {
 
         let chain = SignedCertificateChainType(
@@ -693,11 +696,14 @@ open class Evcc20Base {
         installedContractSignatureOk = verdict.digestOk && verdict.signatureOk
 
         if let wrapped = res.signedInstallationData.sECP521_EncryptedPrivateKey {
+            let certificate = res.signedInstallationData.contractCertificateChain.certificate
             installedContractKey = try ContractProvisioning20.recoverContractKey(
                 oemKey: oem.oemKeyAgreement,
                 dhPublicKey: res.signedInstallationData.dHPublicKey,
-                encryptedPrivateKey: wrapped)
-            installedContractCertificate = res.signedInstallationData.contractCertificateChain.certificate
+                encryptedPrivateKey: wrapped,
+                pcid: ContractProvisioning20.pcid(of: V2GCertificate(der: oem.oemCertificate)),
+                contractCertificate: V2GCertificate(der: certificate))
+            installedContractCertificate = certificate
         }
     }
 

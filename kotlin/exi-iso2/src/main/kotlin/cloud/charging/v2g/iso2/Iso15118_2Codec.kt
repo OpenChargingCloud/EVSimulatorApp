@@ -20,6 +20,7 @@ package cloud.charging.v2g.iso2
 
 import cloud.charging.v2g.exi.BitReader
 import cloud.charging.v2g.exi.BitWriter
+import cloud.charging.v2g.exi.ExiPrimitives
 
 object Iso15118_2Codec {
 
@@ -181,7 +182,11 @@ object Iso15118_2Codec {
         buf[0] = EXI_HEADER
         val w = BitWriter(buf, 1)
         w.writeBits(236u, 8)   // fragment SE(eMAID)
-        encodeEMAIDType(w, content)
+        w.writeBits(4u, 9)   // AT(Id), element fragment grammar
+        ExiPrimitives.writeStringValue(w, content.id)
+        w.writeBits(256u, 9)   // CH
+        ExiPrimitives.writeStringValue(w, content.value)
+        w.writeBits(244u, 8)   // element EE
         w.writeBits(244u, 8)   // End Fragment (ED)
         w.alignToByte()
         return buf.copyOf(1 + w.bytesWritten)
@@ -191,7 +196,17 @@ object Iso15118_2Codec {
         require(src.isNotEmpty() && src[0] == EXI_HEADER) { "Invalid EXI header." }
         val r = BitReader(src, 1)
         require(r.readBits(8) == 236u) { "Not a eMAID fragment." }
-        val result = decodeEMAIDType(r)
+        var _id: String? = null
+        var _code = r.readBits(9)
+        if (_code == 4u) {
+            _id = ExiPrimitives.readStringValue(r, "Id")
+            _code = r.readBits(9)
+        }
+        requireNotNull(_id) { "missing attribute Id." }
+        require(_code == 256u) { "invalid event code" }
+        val _value = ExiPrimitives.readStringValue(r, "Value")
+        require(r.readBits(8) == 244u) { "invalid event code" }
+        val result = EMAIDType(_id, _value)
         require(r.readBits(8) == 244u) { "missing End Fragment." }
         return result
     }

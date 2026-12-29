@@ -21,9 +21,9 @@ import ExiRuntime
 
 public final class X509IssuerSerialType {
     public var x509IssuerName: String
-    public var x509SerialNumber: Int64
+    public var x509SerialNumber: ExiInteger
 
-    public init(x509IssuerName: String, x509SerialNumber: Int64) {
+    public init(x509IssuerName: String, x509SerialNumber: ExiInteger) {
         self.x509IssuerName = x509IssuerName
         self.x509SerialNumber = x509SerialNumber
     }
@@ -36,7 +36,7 @@ internal func encodeX509IssuerSerialType(_ w: BitWriter, _ msg: X509IssuerSerial
     w.writeBits(0, 1)   // child EE
     w.writeBits(0, 1)   // SE
     w.writeBits(0, 1)   // value-start
-    ExiPrimitives.writeSignedInteger(w, Int64(msg.x509SerialNumber))
+    ExiPrimitives.writeInteger(w, msg.x509SerialNumber)
     w.writeBits(0, 1)   // child EE
     w.writeBits(0, 1)   // element EE
 }
@@ -48,7 +48,7 @@ internal func decodeX509IssuerSerialType(_ r: BitReader) throws -> X509IssuerSer
     _ = try r.readBits(1)   // child EE
     _ = try r.readBits(1)   // SE
     _ = try r.readBits(1)   // value-start
-    let _x509SerialNumber = Int64(try ExiPrimitives.readSignedInteger(r))
+    let _x509SerialNumber = try ExiPrimitives.readInteger(r)
     _ = try r.readBits(1)   // child EE
     _ = try r.readBits(1)   // element EE
     return X509IssuerSerialType(x509IssuerName: _x509IssuerName, x509SerialNumber: _x509SerialNumber)

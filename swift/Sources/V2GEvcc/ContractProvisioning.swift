@@ -1,6 +1,7 @@
 import CommonCrypto
 import CryptoKit
 import Foundation
+import V2GCertificates
 
 /// What went wrong unwrapping an issued contract key.
 public enum ContractProvisioningError: Error, CustomStringConvertible, Equatable {
@@ -15,6 +16,9 @@ public enum ContractProvisioningError: Error, CustomStringConvertible, Equatable
     /// The unwrapped scalar is not a valid private key on the curve.
     case notAValidScalar
 
+    /// The car's OEM certificate has no common name, and so no PCID — -20 only.
+    case noPcid
+
     public var description: String {
         switch self {
         case .badFieldWidth(let field, let expected, let got):
@@ -23,6 +27,8 @@ public enum ContractProvisioningError: Error, CustomStringConvertible, Equatable
             return "SECP521_EncryptedPrivateKey: the AES-GCM tag did not authenticate."
         case .notAValidScalar:
             return "the unwrapped bytes are not a valid private key on this curve."
+        case .noPcid:
+            return "the OEM provisioning certificate has no common name, so no PCID."
         }
     }
 }
@@ -52,16 +58,16 @@ public enum ContractProvisioningError: Error, CustomStringConvertible, Equatable
 /// ## Differences from the -20 transport, none of them cosmetic
 ///
 /// A different curve (secp256r1 against secp521r1), a different cipher mode (CBC against GCM, so
-/// this one is unauthenticated), a different KDF — the counter goes **after** Z here and before it
-/// there — and half the key length. ``ContractProvisioning20`` shares no code with this, and making
-/// it would only hide that.
+/// this one is unauthenticated), another hash in the KDF, and half the key length.
+/// ``ContractProvisioning20`` shares no code with this, and making it would only hide that.
 ///
 /// ## Honesty note
 ///
-/// The KDF is the ANSI X9.63 form the standard names, with empty SharedInfo. No capture in this
-/// project contains a real `CertificateInstallationRes` from a foreign stack, so these *crypto
-/// payload* octets are self-consistent across C#, Kotlin and Swift and nothing more. The wire
-/// messages around them stay byte-exact per the usual oracles.
+/// Until 2026-12-28 the KDF was another one, ANSI X9.63 with the counter after Z and nothing after
+/// that. It agreed across C#, Kotlin and Swift, and with nobody else: a car could not have used a
+/// contract from any other operator, and would have found out one session later. It is the one of
+/// [V2G2-818] now, which RISE-V2G and Josev have too, and the C# side is held to a key that was
+/// wrapped with other software.
 public enum ContractProvisioning2 {
 
     /// secp256r1.
@@ -118,13 +124,14 @@ public enum ContractProvisioning2 {
         return certificatePublicKey.isValidSignature(signature, for: probe)
     }
 
-    /// ANSI X9.63 KDF with SHA-256 and empty SharedInfo: `SHA-256(Z ‖ counter=1)`, truncated to the
-    /// 16-byte AES-128 key. The counter goes **after** Z, which is the one place this differs from
-    /// the ConcatKDF the -20 transport uses — and a port that copies the wrong one derives a
-    /// different key from the same shared secret, silently.
+    /// The concatenation KDF of NIST SP 800-56A with SHA-256: `SHA-256(counter=1 ‖ Z ‖ 01 55 56)`,
+    /// truncated to the 16-byte AES-128 key. The three octets are the algorithm identifier and one
+    /// letter for each party, U and V ([V2G2-818]). None of it is on the wire: a port that has it
+    /// otherwise derives another key from the same shared secret, silently.
     static func deriveKey(_ sharedSecret: SharedSecret) -> [UInt8] {
-        var input = sharedSecret.withUnsafeBytes { Array($0) }
-        input.append(contentsOf: [0x00, 0x00, 0x00, 0x01])
+        var input: [UInt8] = [0x00, 0x00, 0x00, 0x01]
+        input.append(contentsOf: sharedSecret.withUnsafeBytes { Array($0) })
+        input.append(contentsOf: kdfOtherInfo)
         return Array(SHA256.hash(data: input).prefix(keyBytes))
     }
 }
@@ -142,12 +149,18 @@ public enum ContractProvisioning2 {
 /// than only described — `iso20/install-wrong-receiver` expects no key at all where the -2 case
 /// expects nonsense.
 ///
+/// ## What the key is bound to
+///
+/// GCM authenticates, besides the key, for whom it is and what it belongs to: the PCID the car asked
+/// with and the subject key identifier of the contract certificate ([V2G20-2492]) — see
+/// ``additionalData(pcid:contractCertificate:)``. Neither is a field of the response, so a port that
+/// forgets them sees a failed tag and nothing that says why.
+///
 /// ## Honesty note
 ///
-/// The KDF here is a single-round ConcatKDF (`SHA-512(0x00000001 ‖ Z)[0..<32]`, empty OtherInfo). It
-/// is schema-valid and round-trips, but no external reference stack implements -20 provisioning to
-/// diff against — Josev raises `NotImplementedError` on both sides — so as with -2 these payload
-/// octets are self-consistent only.
+/// No external stack implements -20 provisioning to diff against — Josev raises `NotImplementedError`
+/// on both sides. The corpus pins that C#, Kotlin and Swift read the standard the same way, and
+/// nothing here can say that it is the right way.
 public enum ContractProvisioning20 {
 
     /// secp521r1.
@@ -160,10 +173,16 @@ public enum ContractProvisioning20 {
 
     /// Repeats the ECDH with the car's OEM private key and the station's transmitted point, then
     /// unwraps the scalar. Throws ``ContractProvisioningError/authenticationFailed`` when the tag
-    /// does not hold — which is what a wrong key looks like here.
+    /// does not hold — which is what a wrong key looks like here, and a key for another car or of
+    /// another contract.
+    ///
+    /// `pcid` is the common name of the car's OEM certificate (``pcid(of:)``), `contractCertificate`
+    /// the one that arrived with the key.
     public static func recoverContractKey(oemKey: P521.KeyAgreement.PrivateKey,
                                           dhPublicKey: [UInt8],
-                                          encryptedPrivateKey: [UInt8]) throws -> P521.Signing.PrivateKey {
+                                          encryptedPrivateKey: [UInt8],
+                                          pcid: String,
+                                          contractCertificate: V2GCertificate) throws -> P521.Signing.PrivateKey {
 
         guard dhPublicKey.count == dhPublicKeyLength, dhPublicKey[0] == 0x04 else {
             throw ContractProvisioningError.badFieldWidth(field: "DHPublicKey",
@@ -183,7 +202,9 @@ public enum ContractProvisioning20 {
             ciphertext: Data(encryptedPrivateKey[ivBytes ..< (ivBytes + scalarBytes)]),
             tag:        Data(encryptedPrivateKey[(ivBytes + scalarBytes)...]))
 
-        guard let scalar = try? AES.GCM.open(sealed, using: aesKey) else {
+        let bound = Data(additionalData(pcid: pcid, contractCertificate: contractCertificate))
+
+        guard let scalar = try? AES.GCM.open(sealed, using: aesKey, authenticating: bound) else {
             throw ContractProvisioningError.authenticationFailed
         }
 
@@ -193,15 +214,42 @@ public enum ContractProvisioning20 {
         return key
     }
 
-    /// Single-round ConcatKDF (NIST SP 800-56A §5.8.1 with SHA-512, empty OtherInfo):
-    /// `SHA-512(counter=1 ‖ Z)`, truncated to the 32-byte AES-256 key. Counter **before** Z — see
-    /// ``ContractProvisioning2/deriveKey(_:)`` for the half that has it the other way round.
+    /// What the GCM tag covers besides the key ([V2G20-2492]): the PCID in capital letters and digits
+    /// without separators, followed by the contract certificate's subject key identifier in upper-case
+    /// hex.
+    public static func additionalData(pcid: String, contractCertificate: V2GCertificate) -> [UInt8] {
+        let name = pcid.utf8.compactMap { octet -> UInt8? in
+            switch octet {
+            case UInt8(ascii: "A")...UInt8(ascii: "Z"), UInt8(ascii: "0")...UInt8(ascii: "9"): return octet
+            case UInt8(ascii: "a")...UInt8(ascii: "z"): return octet - 0x20
+            default: return nil
+            }
+        }
+        let digits = Array("0123456789ABCDEF".utf8)
+        return name + contractCertificate.subjectKeyIdentifier.flatMap {
+            [digits[Int($0 >> 4)], digits[Int($0 & 0x0F)]]
+        }
+    }
+
+    /// The PCID of a car: the common name of its OEM provisioning certificate.
+    public static func pcid(of oemCertificate: V2GCertificate) throws -> String {
+        guard let name = oemCertificate.commonName else { throw ContractProvisioningError.noPcid }
+        return name
+    }
+
+    /// The concatenation KDF of NIST SP 800-56A with SHA-512: `SHA-512(counter=1 ‖ Z ‖ 01 55 56)`,
+    /// truncated to the 32-byte AES-256 key ([V2G20-2535]). The three octets are those of
+    /// ``ContractProvisioning2/deriveKey(_:)``.
     static func deriveKey(_ sharedSecret: SharedSecret) -> [UInt8] {
         var input: [UInt8] = [0x00, 0x00, 0x00, 0x01]
         input.append(contentsOf: sharedSecret.withUnsafeBytes { Array($0) })
+        input.append(contentsOf: kdfOtherInfo)
         return Array(SHA512.hash(data: input).prefix(32))
     }
 }
+
+/// The other info of both KDFs: the algorithm identifier, and one letter for each party, U and V.
+private let kdfOtherInfo: [UInt8] = [0x01, 0x55, 0x56]
 
 
 /// AES-128-CBC with no padding, which CryptoKit does not offer at all.

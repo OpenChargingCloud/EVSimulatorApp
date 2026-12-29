@@ -192,7 +192,11 @@ public enum Iso15118_2Codec {
         let w = BitWriter(capacity: 512)
         w.writeBits(UInt32(exiHeader), 8)
         w.writeBits(236, 8)   // fragment SE(eMAID)
-        encodeEMAIDType(w, content)
+        w.writeBits(4, 9)   // AT(Id), element fragment grammar
+        ExiPrimitives.writeStringValue(w, content.id)
+        w.writeBits(256, 9)   // CH
+        ExiPrimitives.writeStringValue(w, content.value)
+        w.writeBits(244, 8)   // element EE
         w.writeBits(244, 8)   // End Fragment (ED)
         w.alignToByte()
         return w.bytes
@@ -204,7 +208,23 @@ public enum Iso15118_2Codec {
         guard try r.readBits(8) == 236 else {
             throw ExiError.invalidEventCode("not a eMAID fragment")
         }
-        let result = try decodeEMAIDType(r)
+        var _id: String?
+        var _code = try r.readBits(9)
+        if _code == 4 {
+            _id = try ExiPrimitives.readStringValue(r, slot: "Id")
+            _code = try r.readBits(9)
+        }
+        guard let _idRead = _id else {
+            throw ExiError.invalidEventCode("missing attribute Id")
+        }
+        guard _code == 256 else {
+            throw ExiError.invalidEventCode("eMAID fragment")
+        }
+        let _value = try ExiPrimitives.readStringValue(r, slot: "Value")
+        guard try r.readBits(8) == 244 else {
+            throw ExiError.invalidEventCode("eMAID fragment")
+        }
+        let result = EMAIDType(id: _idRead, value: _value)
         guard try r.readBits(8) == 244 else {
             throw ExiError.invalidEventCode("missing End Fragment")
         }

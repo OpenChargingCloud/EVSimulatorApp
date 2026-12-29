@@ -1152,7 +1152,8 @@ model — and hand-building a -2 one — is no longer in scope.*
 >
 > **And one decision no round trip in C# can ever check.** 64-bit integers cross as JSON *strings*.
 > JSON has no integers, only doubles, and this bridge ends in JavaScript, which rounds silently above
-> 2^53 — a range ISO 15118 reaches, since `X509SerialNumber` is an `xs:long`. Written as a number it
+> 2^53 — a range ISO 15118 reaches: `TimeStamp` is an `xs:unsignedLong`, and `X509SerialNumber` is an
+> `xs:integer` with up to 160 bits (read as an `xs:long` until 2026-12-29). Written as a number it
 > would round-trip perfectly in every test here and fail only on a phone, as a certificate that does
 > not verify. §5's shape again, from a third side: the oracle is tolerant of "whatever C# can
 > represent", and what that tolerance hides is every consumer that can represent less.

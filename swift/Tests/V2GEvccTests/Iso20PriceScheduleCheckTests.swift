@@ -12,7 +12,7 @@ import ExiIso20Common
 /// it. Every case here is a whole `ScheduleExchangeRes` frame, decoded exactly as a session would
 /// decode it — the only thing this test does that a session does not is *look* at the answer.
 ///
-/// Two of the seven exist because a corpus can hold what a recording cannot express. `signed-dynamic`
+/// Two of them exist because a corpus can hold what a recording cannot express. `signed-dynamic`
 /// is the same schedule as `signed-scheduled` in the other control mode, and a verifier that searches
 /// only the schedule tuples fails it while looking perfectly healthy on every other case.
 /// `no-price-schedule` expects *no verdict at all* rather than a failing one — most stations never
@@ -41,8 +41,7 @@ final class Iso20PriceScheduleCheckTests: XCTestCase {
         return try P521.Signing.PublicKey(x963Representation: Data([0x04] + hex(x) + hex(y)))
     }
 
-    private static func corpus(_ name: String = "PriceSchedule.signature",
-                               set: String = "cases") throws -> [Case] {
+    private static func corpus() throws -> [Case] {
 
         var dir = URL(fileURLWithPath: #filePath)
         for _ in 0..<12 {
@@ -51,9 +50,9 @@ final class Iso20PriceScheduleCheckTests: XCTestCase {
                 dir.appendingPathComponent("EVSimulatorApp.slnx").path) { break }
         }
 
-        let url = dir.appendingPathComponent("vectors/\(name).vectors.json")
+        let url = dir.appendingPathComponent("vectors/PriceSchedule.signature.vectors.json")
         guard let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any],
-              let raw = json[set] as? [[String: Any]]
+              let raw = json["cases"] as? [[String: Any]]
         else { throw XCTSkip("price-schedule corpus not found at \(url.path)") }
 
         return try raw.map { c in
@@ -83,25 +82,6 @@ final class Iso20PriceScheduleCheckTests: XCTestCase {
 
             XCTAssertEqual(verdict, c.expected, "\(c.name)")
         }
-    }
-
-    /// The same offers, signed the way ISO 15118-20 has it: over the `SignedInfo` as the schema of
-    /// XMLDSig alone encodes it. The cases above have the older form, and both have to pass.
-    func testAScheduleSignedInTheFormOfTheStandardReachesTheSameVerdict() throws {
-
-        let cases = try Self.corpus("Standalone.signature", set: "priceSchedule")
-
-        for c in cases {
-            let res = try XCTUnwrap(try CommonMessagesCodec.decodeAny(c.frame) as? ScheduleExchangeRes, c.name)
-            XCTAssertEqual(Iso20PriceScheduleCheck.evaluate(res,
-                                                            headerSignature: res.header.signature,
-                                                            verifyKey: c.verifyKey),
-                           c.expected, "\(c.name)")
-        }
-
-        XCTAssertEqual(Set(cases.map(\.name)),
-                       ["standalone-scheduled", "standalone-dynamic", "standalone-digest-tampered",
-                        "standalone-wrong-key", "standalone-no-verify-key", "standalone-sha256"])
     }
 
     /// The offer with nothing to verify produces no verdict — not a failing one.
@@ -136,7 +116,9 @@ final class Iso20PriceScheduleCheckTests: XCTestCase {
     func testTheCorpusStillCarriesItsNegatives() throws {
         let names = Set(try Self.corpus().map(\.name))
         for required in ["signed-scheduled", "signed-dynamic", "unsigned", "digest-tampered",
-                         "wrong-key", "no-verify-key", "no-price-schedule"] {
+                         "wrong-key", "no-verify-key", "no-price-schedule",
+                         "older-grammar-scheduled", "older-grammar-dynamic",
+                         "older-grammar-digest-tampered", "older-grammar-wrong-key", "sha256"] {
             XCTAssertTrue(names.contains(required), "the \(required) case is gone")
         }
     }

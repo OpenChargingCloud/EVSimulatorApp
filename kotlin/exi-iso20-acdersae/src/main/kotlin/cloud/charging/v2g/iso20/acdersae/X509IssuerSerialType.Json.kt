@@ -31,13 +31,13 @@ internal fun toJsonX509IssuerSerialType(value: X509IssuerSerialType): JsonObject
     json["@type"] = JsonValue.of("X509IssuerSerialType")
 
     json["x509IssuerName"] = JsonValue.of(value.x509IssuerName)
-    json["x509SerialNumber"] = JsonValue.of(JsonPrimitives.fromInt64(value.x509SerialNumber))
+    json["x509SerialNumber"] = JsonValue.of(JsonPrimitives.fromInteger(value.x509SerialNumber))
     return json
 }
 
 internal fun parseJsonX509IssuerSerialType(json: JsonObject): X509IssuerSerialType =
     X509IssuerSerialType(
         JsonPrimitives.stringValue(JsonPrimitives.required(json, "x509IssuerName", "X509IssuerSerialType"), "x509IssuerName", "X509IssuerSerialType"),
-        JsonPrimitives.int64(JsonPrimitives.required(json, "x509SerialNumber", "X509IssuerSerialType"), "x509SerialNumber", "X509IssuerSerialType")
+        JsonPrimitives.integer(JsonPrimitives.required(json, "x509SerialNumber", "X509IssuerSerialType"), "x509SerialNumber", "X509IssuerSerialType")
     )
 

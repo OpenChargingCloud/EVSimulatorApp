@@ -15,6 +15,7 @@ import { CertificateUpdateResType } from "../src/iso2/CertificateUpdateResType.t
 import { ChargeParameterDiscoveryResType } from "../src/iso2/ChargeParameterDiscoveryResType.ts";
 import { SAScheduleListType } from "../src/iso2/SAScheduleListType.ts";
 import { SalesTariffType } from "../src/iso2/SalesTariffType.ts";
+import { EMAIDType } from "../src/iso2/EMAIDType.ts";
 
 /**
  * The digest of a signed message, re-derived from its own frame.
@@ -233,4 +234,24 @@ test("a digest check that cannot see the content fails rather than passing quiet
     tampered[tampered.length - 1] ^= 0x01;
 
     assert.notEqual(await sha256(tampered), await sha256(fragment));
+});
+
+
+/**
+ * `eMAID` is declared with two types in ISO 15118-2, so its fragment has another grammar than its type.
+ * libcbv2g does not know that, and neither did this back end until 2026-12-29: what it digested was
+ * something else than what the contract was signed over. The digests are out of signatures of Hubject's
+ * provisioning service, as the examples of its Open Plug&Charge Protocol 1.0.0 have them.
+ */
+test("an eMAID is digested the way a provisioning service does it", async () => {
+
+    for (const [emaid, digest] of [
+        ["EMP99CQATEST001", "00638ebb0eb4ec11d1fcc68aa70000b28cd703311e25ba40921645718f9039dd"],
+        ["EMP99CQAPAB004",  "516c9d1eb395c6d06101a21b8566804529aefefad96f5cf6ec8fe8be4226bd09"],
+    ]) {
+        const fragment = Iso15118_2Codec.encodeFragment_eMAID(new EMAIDType("ID4", emaid));
+
+        assert.equal(await sha256(fragment), digest, emaid);
+        assert.deepEqual(Iso15118_2Codec.decodeFragment_eMAID(fragment), new EMAIDType("ID4", emaid));
+    }
 });

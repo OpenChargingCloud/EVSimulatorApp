@@ -21,10 +21,10 @@ import ExiRuntime
 
 public final class SignatureMethodType {
     public var algorithm: String
-    public var hMACOutputLength: Int64?
+    public var hMACOutputLength: ExiInteger?
     public var aNY: [UInt8]?
 
-    public init(algorithm: String, hMACOutputLength: Int64? = nil, aNY: [UInt8]? = nil) {
+    public init(algorithm: String, hMACOutputLength: ExiInteger? = nil, aNY: [UInt8]? = nil) {
         self.algorithm = algorithm
         self.hMACOutputLength = hMACOutputLength
         self.aNY = aNY
@@ -42,7 +42,7 @@ internal func encodeSignatureMethodType(_ w: BitWriter, _ msg: SignatureMethodTy
             if let v = msg.hMACOutputLength {
                 w.writeBits(0, 3)   // HMACOutputLength
                 w.writeBits(0, 1)   // value-start
-                ExiPrimitives.writeSignedInteger(w, Int64(v))
+                ExiPrimitives.writeInteger(w, v)
                 w.writeBits(0, 1)   // child EE
                 st268 = 1
             } else if let v = msg.aNY {
@@ -78,7 +78,7 @@ internal func encodeSignatureMethodType(_ w: BitWriter, _ msg: SignatureMethodTy
 internal func decodeSignatureMethodType(_ r: BitReader) throws -> SignatureMethodType {
     _ = try r.readBits(1)   // AT(required attribute)
     let _algorithm = try ExiPrimitives.readStringValue(r, slot: "Algorithm")
-    var _hMACOutputLength: Int64? = nil
+    var _hMACOutputLength: ExiInteger? = nil
     var _aNY: [UInt8]? = nil
     var st269 = 0
     var done269 = false
@@ -88,7 +88,7 @@ internal func decodeSignatureMethodType(_ r: BitReader) throws -> SignatureMetho
             switch try r.readBits(3) {
             case 0:   // HMACOutputLength
                 _ = try r.readBits(1)   // value-start
-                _hMACOutputLength = Int64(try ExiPrimitives.readSignedInteger(r))
+                _hMACOutputLength = try ExiPrimitives.readInteger(r)
                 _ = try r.readBits(1)   // child EE
                 st269 = 1
             case 3:   // ANY

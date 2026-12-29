@@ -1,5 +1,6 @@
 package cloud.charging.v2g.evcc
 
+import cloud.charging.v2g.certificates.V2GCertificate
 import java.math.BigInteger
 import java.security.AlgorithmParameters
 import java.security.GeneralSecurityException
@@ -13,6 +14,7 @@ import java.security.spec.ECParameterSpec
 import java.security.spec.ECPoint
 import java.security.spec.ECPrivateKeySpec
 import java.security.spec.ECPublicKeySpec
+import java.util.Locale
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.spec.GCMParameterSpec
@@ -47,15 +49,15 @@ class ContractProvisioningException(message: String) : GeneralSecurityException(
  * ## Differences from the -20 transport, none of them cosmetic
  *
  * A different curve (secp256r1 against secp521r1), a different cipher mode (CBC against GCM, so this one
- * is unauthenticated), a different KDF — the counter goes **after** Z here and before it there — and half
- * the key length. [ContractProvisioning20] shares no code with this, and making it would only hide that.
+ * is unauthenticated), another hash in the KDF, and half the key length. [ContractProvisioning20] shares
+ * no code with this, and making it would only hide that.
  *
  * ## Honesty note
  *
- * The KDF is the ANSI X9.63 form the standard names, with empty SharedInfo. No capture in this project
- * contains a real `CertificateInstallationRes` from a foreign stack, so these *crypto payload* octets are
- * self-consistent across C#, Kotlin and Swift and nothing more. The wire messages around them stay
- * byte-exact per the usual oracles.
+ * Until 2026-12-28 the KDF was another one, ANSI X9.63 with the counter after Z and nothing after that.
+ * It agreed across C#, Kotlin and Swift, and with nobody else: a car could not have used a contract from
+ * any other operator, and would have found out one session later. It is the one of [V2G2-818] now, which
+ * RISE-V2G and Josev have too, and the C# side is held to a key that was wrapped with other software.
  */
 object ContractProvisioning2 {
 
@@ -122,14 +124,14 @@ object ContractProvisioning2 {
     }
 
     /**
-     * ANSI X9.63 KDF with SHA-256 and empty SharedInfo: `SHA-256(Z ‖ counter=1)`, truncated to the
-     * 16-byte AES-128 key. The counter goes **after** Z, which is the one place this differs from the
-     * ConcatKDF the -20 transport uses — and a port that copies the wrong one derives a different key
-     * from the same shared secret, silently.
+     * The concatenation KDF of NIST SP 800-56A with SHA-256: `SHA-256(counter=1 ‖ Z ‖ 01 55 56)`,
+     * truncated to the 16-byte AES-128 key. The three octets are the algorithm identifier and one letter
+     * for each party, U and V ([V2G2-818]). None of it is on the wire: a port that has it otherwise
+     * derives another key from the same shared secret, silently.
      */
     internal fun deriveKey(z: ByteArray): ByteArray =
         MessageDigest.getInstance("SHA-256")
-            .digest(z + byteArrayOf(0, 0, 0, 1))
+            .digest(byteArrayOf(0, 0, 0, 1) + z + OTHER_INFO)
             .copyOf(KEY_BYTES)
 }
 
@@ -145,12 +147,17 @@ object ContractProvisioning2 {
  * certificate comparison is needed. That difference is recorded in the corpus rather than only described
  * — `iso20/install-wrong-receiver` expects no key at all where the -2 case expects nonsense.
  *
+ * ## What the key is bound to
+ *
+ * GCM authenticates, besides the key, for whom it is and what it belongs to: the PCID the car asked with
+ * and the subject key identifier of the contract certificate ([V2G20-2492]) — see [additionalData]. Neither
+ * is a field of the response, so a port that forgets them sees a failed tag and nothing that says why.
+ *
  * ## Honesty note
  *
- * The KDF here is a single-round ConcatKDF (`SHA-512(0x00000001 ‖ Z)[0..32]`, empty OtherInfo). It is
- * schema-valid and round-trips, but no external reference stack implements -20 provisioning to diff
- * against — Josev raises `NotImplementedError` on both sides — so as with -2 these payload octets are
- * self-consistent only.
+ * No external stack implements -20 provisioning to diff against — Josev raises `NotImplementedError` on
+ * both sides. The corpus pins that C#, Kotlin and Swift read the standard the same way, and nothing here
+ * can say that it is the right way.
  */
 object ContractProvisioning20 {
 
@@ -166,9 +173,14 @@ object ContractProvisioning20 {
 
     /**
      * Repeats the ECDH with the car's OEM private key and the station's transmitted point, then unwraps
-     * the scalar. Throws when the tag does not hold — which is what a wrong key looks like here.
+     * the scalar. Throws when the tag does not hold — which is what a wrong key looks like here, and a key
+     * for another car or of another contract.
+     *
+     * [pcid] is the common name of the car's OEM certificate ([pcidOf]), [contractCertificate] the one that
+     * arrived with the key.
      */
-    fun recoverContractKey(oemKey: PrivateKey, dhPublicKey: ByteArray, encryptedPrivateKey: ByteArray): PrivateKey {
+    fun recoverContractKey(oemKey: PrivateKey, dhPublicKey: ByteArray, encryptedPrivateKey: ByteArray,
+                           pcid: String, contractCertificate: V2GCertificate): PrivateKey {
 
         if (dhPublicKey.size != DH_PUBLIC_KEY_LENGTH || dhPublicKey[0] != 0x04.toByte())
             throw ContractProvisioningException(
@@ -185,6 +197,7 @@ object ContractProvisioning20 {
         val scalar = Cipher.getInstance("AES/GCM/NoPadding").run {
             init(Cipher.DECRYPT_MODE, SecretKeySpec(aesKey, "AES"),
                  GCMParameterSpec(TAG_BYTES * 8, encryptedPrivateKey.copyOfRange(0, IV_BYTES)))
+            updateAAD(additionalData(pcid, contractCertificate))
             doFinal(encryptedPrivateKey.copyOfRange(IV_BYTES, encryptedPrivateKey.size))
         }
 
@@ -193,16 +206,32 @@ object ContractProvisioning20 {
     }
 
     /**
-     * Single-round ConcatKDF (NIST SP 800-56A §5.8.1 with SHA-512, empty OtherInfo):
-     * `SHA-512(counter=1 ‖ Z)`, truncated to the 32-byte AES-256 key. Counter **before** Z — see
-     * [ContractProvisioning2.deriveKey] for the half that has it the other way round.
+     * What the GCM tag covers besides the key ([V2G20-2492]): the PCID in capital letters and digits without
+     * separators, followed by the contract certificate's subject key identifier in upper-case hex.
+     */
+    fun additionalData(pcid: String, contractCertificate: V2GCertificate): ByteArray =
+        (pcid.filter { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' }.uppercase(Locale.ROOT) +
+         contractCertificate.subjectKeyIdentifier.joinToString("") { "%02X".format(it) })
+            .toByteArray(Charsets.US_ASCII)
+
+    /** The PCID of a car: the common name of its OEM provisioning certificate. */
+    fun pcidOf(oemCertificate: V2GCertificate): String =
+        oemCertificate.commonName
+            ?: throw ContractProvisioningException("the OEM provisioning certificate has no common name, so no PCID.")
+
+    /**
+     * The concatenation KDF of NIST SP 800-56A with SHA-512: `SHA-512(counter=1 ‖ Z ‖ 01 55 56)`, truncated
+     * to the 32-byte AES-256 key ([V2G20-2535]). The three octets are those of [ContractProvisioning2.deriveKey].
      */
     internal fun deriveKey(z: ByteArray): ByteArray =
         MessageDigest.getInstance("SHA-512")
-            .digest(byteArrayOf(0, 0, 0, 1) + z)
+            .digest(byteArrayOf(0, 0, 0, 1) + z + OTHER_INFO)
             .copyOf(32)
 }
 
+
+/** The other info of both KDFs: the algorithm identifier, and one letter for each party, U and V. */
+private val OTHER_INFO = byteArrayOf(0x01, 0x55, 0x56)
 
 /** The named curve's parameters, the only way JCA hands them out without an existing key. */
 private fun namedCurve(name: String): ECParameterSpec =

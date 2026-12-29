@@ -1,7 +1,9 @@
 package cloud.charging.v2g.evcc
 
+import java.math.BigInteger
 import java.security.PrivateKey
 
+import cloud.charging.v2g.certificates.V2GCertificate
 import cloud.charging.v2g.metering.EvMeter
 import cloud.charging.v2g.metering.MeteringDeviation
 import cloud.charging.v2g.metering.MeteringDeviationLimit
@@ -303,8 +305,9 @@ abstract class Evcc20Base(
      * signature over `SignedInstallationData` and ECDH-unwraps the issued contract private key.
      *
      * One reference where -2 has four, and no certificate check behind the unwrap: -20 signs the whole
-     * `SignedInstallationData` as a unit, and its AES-GCM tag refuses a wrong key outright. See
-     * [Iso20ContractCheck] and [ContractProvisioning20].
+     * `SignedInstallationData` as a unit, and its AES-GCM tag refuses a wrong key outright. That tag also
+     * covers for whom the key is and what it belongs to, which is why the unwrap needs the car's PCID and
+     * the certificate the key came with. See [Iso20ContractCheck] and [ContractProvisioning20].
      */
     private fun runCertificateInstallation(oem: CertInstallEvccOptions) {
 
@@ -320,7 +323,7 @@ abstract class Evcc20Base(
             CommonMessagesCodec.encode(CertificateInstallationReq(
                 sessionCtx.toCommonHeader().copy(signature = signature),
                 chain,
-                ListOfRootCertificateIDsType(listOf(X509IssuerSerialType("CN=V2GRootCA (dev)", 1L))),
+                ListOfRootCertificateIDsType(listOf(X509IssuerSerialType("CN=V2GRootCA (dev)", BigInteger.ONE))),
                 maximumContractCertificateChains = 1u,
                 prioritizedEMAIDs = null)))
 
@@ -329,9 +332,11 @@ abstract class Evcc20Base(
         installedContractSignatureOk = verdict.digestOk && verdict.signatureOk
 
         res.signedInstallationData.sECP521_EncryptedPrivateKey?.let { wrapped ->
+            val certificate = res.signedInstallationData.contractCertificateChain.certificate
             installedContractKey = ContractProvisioning20.recoverContractKey(
-                oem.oemKeyAgreement, res.signedInstallationData.dHPublicKey, wrapped)
-            installedContractCertificate = res.signedInstallationData.contractCertificateChain.certificate
+                oem.oemKeyAgreement, res.signedInstallationData.dHPublicKey, wrapped,
+                ContractProvisioning20.pcidOf(V2GCertificate(oem.oemCertificate)), V2GCertificate(certificate))
+            installedContractCertificate = certificate
         }
     }
 

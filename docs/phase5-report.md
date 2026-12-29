@@ -222,6 +222,9 @@ Nothing below blocks the happy-path simulation; each is honestly out of scope or
   cert-install on neither side); the full roundtrip incl. working-key unwrap runs in-repo. Remaining honest
   gap: the provisioning *crypto octets* (ECDH/KDF/AES-GCM wrap in `ContractProvisioning`) have **no external
   oracle** — schema-valid and round-trip-tested, but self-consistent only, unlike every wire message.
+  **And they were wrong**, on both protocols: the KDFs were not those of [V2G2-818] and [V2G20-2535], and
+  the -20 wrap was not bound to the PCID and the contract certificate ([V2G20-2492]). Corrected 2026-12-28
+  in `WWCP_ISO15118`, which now has values calculated with other software, and 2026-12-29 in the ports.
 - **WPT / ACDP interop — not runnable.** Their codecs are byte-exact vs cbV2G (record mode), but a live run
   is impossible: Josev — the only independent -20 stack available — implements **no WPT/ACDP session state
   machines** (only AC/DC; confirmed 2026-07-22, `iso15118_20_states.py` has AC/DC states only and ships only

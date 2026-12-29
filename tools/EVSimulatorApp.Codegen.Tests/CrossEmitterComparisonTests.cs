@@ -165,6 +165,46 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.Tests
         }
 
         /// <summary>
+        /// The fragments a -2 session signs, of which <c>eMAID</c> has a grammar of its own.
+        /// </summary>
+        /// <remarks>
+        /// Its name is declared with two types, and then EXI §8.5.3 has another grammar for the fragment than
+        /// for the type. The comparisons above generate no fragments, and libcbv2g cannot be asked: it does
+        /// not know the rule. The ports have digests of a real provisioning service for this element, and
+        /// here they are held to the C# back end in both directions.
+        /// </remarks>
+        [TestCase("kotlin")]
+        [TestCase("swift")]
+        public void EveryBackEndAgreesOnTheFragmentsOfIso2(string backEnd)
+        {
+            string[] fragments = ["eMAID", "ContractSignatureCertChain", "SalesTariff", "SignedInfo"];
+
+            var schema = EmitterHarness.RealSchemaSet("WWCP_ISO15118_2")
+                                       .Select(f => (f.Name, f.Xsd))
+                                       .ToArray();
+
+            ICodecEmitter emitter = backEnd == "kotlin" ? KotlinCodecEmitter.Instance : SwiftCodecEmitter.Instance;
+
+            var csharp = EmitterHarness.Emit(CSharpCodecEmitter.Instance, "Iso2", "Iso15118_2Codec", fragments, schema);
+
+            Assert.That(CrossEmitterComparison.Operations(csharp)
+                                              .Count(f => f.Key.Contains("fragment", StringComparison.OrdinalIgnoreCase) &&
+                                                          f.Value.Count > 1),
+                        Is.EqualTo(2 * fragments.Length), "not every fragment codec was seen");
+
+            var emitted = EmitterHarness.Emit(emitter, "iso2", "Iso15118_2Codec", fragments, schema);
+
+            // Swift writes the EXI header through the bit writer, the other two put it into the buffer. The
+            // same octet, and one operation more that is no matter of the grammar.
+            if (backEnd == "swift")
+                emitted = emitted.Select(f => new GeneratedFile(
+                                                  f.FileName,
+                                                  f.Source.Replace("w.writeBits(UInt32(exiHeader), 8)", ""))).ToList();
+
+            AssertAgrees(emitted, backEnd, csharp);
+        }
+
+        /// <summary>
         /// Every whole-set comparison asserts the same three things, so they are stated once.
         /// </summary>
         /// <remarks>

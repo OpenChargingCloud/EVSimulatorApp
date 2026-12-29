@@ -1,5 +1,6 @@
 package cloud.charging.v2g.evcc
 
+import java.math.BigInteger
 import java.security.PrivateKey
 
 import cloud.charging.v2g.metering.EvMeter
@@ -389,7 +390,7 @@ class Evcc2(
 
         // -2 has the EV name the roots it trusts, so the operator can pick a chain the car can build.
         // Ours names the one dev root this stack uses; a real car lists what it was built with.
-        val roots = ListOfRootCertificateIDsType(listOf(X509IssuerSerialType("CN=V2GRootCA (dev)", 1L)))
+        val roots = ListOfRootCertificateIDsType(listOf(X509IssuerSerialType("CN=V2GRootCA (dev)", BigInteger.ONE)))
 
         val request: BodyBaseType
         val signature: SignatureType

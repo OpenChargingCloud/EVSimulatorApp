@@ -943,9 +943,9 @@ final class EvccTraceTests: XCTestCase {
         XCTAssertTrue(tariff.signaturePresent)
         XCTAssertTrue(tariff.digestOk, "each SalesTariff must digest to its own Reference")
         XCTAssertTrue(tariff.signatureOk)
-        XCTAssertEqual(tariff.signatureGrammar, "iso2-msgdef",
-                       "our own station signs under ISO's grammar; xmldsig-standalone here would mean " +
-                       "the recording was made against a Josev-shaped signer")
+        XCTAssertEqual(tariff.signatureGrammar, "xmldsig-standalone",
+                       "our own station signs in the form of [V2G2-1020]; iso2-msgdef here would mean " +
+                       "the recording is from before 2026-12-28")
 
         // Tuple 2 averages EPriceLevel 1.5 against tuple 1's 2.5, and carries two PMax steps.
         XCTAssertEqual(tariff.chosenTupleId, 2, "a price-aware EV takes the cheaper tuple")

@@ -1,6 +1,13 @@
 import { BitReader, BitWriter, ExiError } from "./bitio.ts";
 
 /**
+ * How many 7-bit groups an `xs:integer` is read with at most, which is 512 bits. The largest one
+ * ISO 15118 transports is the serial number of a certificate, and RFC 5280 gives that 20 octets.
+ * Without a limit a peer could keep a reader busy for as long as it likes.
+ */
+const MAX_INTEGER_GROUPS = 74;
+
+/**
  * EXI primitive type codecs — a faithful port of the C# `ExiPrimitives`.
  *
  * String values are **miss-only** on the encode side (verbatim value, `length + 2` prefix),
@@ -12,7 +19,7 @@ import { BitReader, BitWriter, ExiError } from "./bitio.ts";
  *
  * ## `bigint`, and where it stops
  *
- * The EXI Unsigned Integer and Integer are 64-bit, and JavaScript's `number` is a double: every
+ * The EXI Unsigned Integer and Integer are at least 64-bit, and JavaScript's `number` is a double: every
  * value above 2^53 would be silently rounded. So those two are `bigint` here, and only those two —
  * an n-bit field is at most 32 bits wide and a plain `number` holds it exactly. It is the same
  * decision the JSON-LD form makes for the same reason, one layer down.
@@ -62,6 +69,25 @@ export const ExiPrimitives = {
         const magnitude = ExiPrimitives.readUnsignedInteger(r);
         if (magnitude > 0x7FFFFFFFFFFFFFFFn) throw ExiError.signedIntegerOutOfRange();
         return negative ? -magnitude - 1n : magnitude;
+    },
+
+    /**
+     * An EXI Integer that need not fit into 64 bits — `xs:integer`. The same bits as
+     * `writeSignedInteger`, whose `bigint` never had an upper end of its own.
+     */
+    writeInteger(w: BitWriter, value: bigint): void {
+        ExiPrimitives.writeSignedInteger(w, value);
+    },
+
+    readInteger(r: BitReader): bigint {
+        const negative = r.readBits(1) !== 0;
+        let magnitude = 0n;
+        for (let group = 0; group < MAX_INTEGER_GROUPS; group++) {
+            const chunk = r.readBits(8);
+            magnitude |= BigInt(chunk & 0x7F) << BigInt(7 * group);
+            if ((chunk & 0x80) === 0) return negative ? -magnitude - 1n : magnitude;
+        }
+        throw ExiError.integerTooLong();
     },
 
     /**

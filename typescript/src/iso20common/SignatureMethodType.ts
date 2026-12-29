@@ -42,7 +42,7 @@ export function encodeSignatureMethodType(w: BitWriter, msg: SignatureMethodType
                 if (msg.hMACOutputLength != null) {
                     w.writeBits(0, 3)   // HMACOutputLength
                     w.writeBits(0, 1)   // value-start
-                    ExiPrimitives.writeSignedInteger(w, msg.hMACOutputLength!);
+                    ExiPrimitives.writeInteger(w, msg.hMACOutputLength!);
                     w.writeBits(0, 1)   // child EE
                     st309 = 1
                 } else if (msg.aNY != null) {
@@ -89,7 +89,7 @@ export function decodeSignatureMethodType(r: BitReader): SignatureMethodType {
                 { const _c313 = r.readBits(3); if (false) {}   // dispatch
                     else if (_c313 === 0) {
                         r.readBits(1)   // value-start
-                        _hMACOutputLength = ExiPrimitives.readSignedInteger(r)
+                        _hMACOutputLength = ExiPrimitives.readInteger(r)
                         r.readBits(1)   // child EE
                         st311 = 1
                     }

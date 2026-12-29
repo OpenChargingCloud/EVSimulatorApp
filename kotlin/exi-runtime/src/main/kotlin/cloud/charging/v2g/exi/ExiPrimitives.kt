@@ -1,5 +1,7 @@
 package cloud.charging.v2g.exi
 
+import java.math.BigInteger
+
 /**
  * EXI primitive type codecs — a faithful port of the C# `ExiPrimitives`.
  *
@@ -57,6 +59,39 @@ object ExiPrimitives {
         if (mag > Long.MAX_VALUE.toULong())
             throw IllegalArgumentException("EXI Signed Integer magnitude out of 64-bit range.")
         return if (negative) -mag.toLong() - 1 else mag.toLong()
+    }
+
+    /**
+     * How many 7-bit groups an `xs:integer` is read with at most, which is 512 bits. The largest one
+     * ISO 15118 transports is the serial number of a certificate, and RFC 5280 gives that 20 octets.
+     * Without a limit a peer could keep a reader busy for as long as it likes.
+     */
+    private const val MAX_INTEGER_GROUPS = 74
+
+    /**
+     * An EXI Integer that need not fit into 64 bits — `xs:integer`. The same bits as
+     * [writeSignedInteger] for every value that does.
+     */
+    fun writeInteger(w: BitWriter, value: BigInteger) {
+        w.writeBits(if (value.signum() < 0) 1u else 0u, 1)
+        // BigInteger.not() is -value - 1, which is the magnitude a negative value is written with.
+        var magnitude = if (value.signum() < 0) value.not() else value
+        do {
+            val chunk = (magnitude.toInt() and 0x7F).toUInt()
+            magnitude = magnitude.shiftRight(7)
+            w.writeBits(if (magnitude.signum() == 0) chunk else chunk or 0x80u, 8)
+        } while (magnitude.signum() != 0)
+    }
+
+    fun readInteger(r: BitReader): BigInteger {
+        val negative = r.readBits(1) != 0u
+        var magnitude = BigInteger.ZERO
+        for (group in 0 until MAX_INTEGER_GROUPS) {
+            val chunk = r.readBits(8)
+            magnitude = magnitude.or(BigInteger.valueOf((chunk and 0x7Fu).toLong()).shiftLeft(7 * group))
+            if ((chunk and 0x80u) == 0u) return if (negative) magnitude.not() else magnitude
+        }
+        throw IllegalArgumentException("EXI Integer is longer than 512 bits.")
     }
 
     /**

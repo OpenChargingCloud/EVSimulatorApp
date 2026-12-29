@@ -23,13 +23,17 @@ import V2GCertificates
 /// has to arrive at the same 32 (or 66) bytes independently. Nothing is echoed, acknowledged, or
 /// checked by the peer. `recoveredKeyD` in the corpus is the only place in this repository where that
 /// property can be stated at all, and `testTheUnwrappedKeyIsTheOneCSharpUnwrapped` is where this port
-/// is held to it. A KDF that put the counter on the wrong side of Z passes every other test here.
+/// is held to it. A KDF that put the counter on the wrong side of Z passes every other test here, and
+/// this one did too until 2026-12-28, because the corpus had the same KDF. What a corpus of our own
+/// cannot say is that all of us are right.
 final class ContractProvisioningTests: XCTestCase {
 
     private struct Case {
         let name: String
         let frame: [UInt8]
         let receiverKeyD: [UInt8]
+        /// -20 only.
+        let pcid: String
         let expected: [String: Any]
     }
 
@@ -44,8 +48,7 @@ final class ContractProvisioningTests: XCTestCase {
         bytes.map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func corpus(_ set: String,
-                               of name: String = "Contract.provisioning") throws -> [Case] {
+    private static func corpus(_ set: String) throws -> [Case] {
 
         var dir = URL(fileURLWithPath: #filePath)
         for _ in 0..<12 {
@@ -54,7 +57,7 @@ final class ContractProvisioningTests: XCTestCase {
                 dir.appendingPathComponent("EVSimulatorApp.slnx").path) { break }
         }
 
-        let url = dir.appendingPathComponent("vectors/\(name).vectors.json")
+        let url = dir.appendingPathComponent("vectors/Contract.provisioning.vectors.json")
         guard let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any],
               let raw = json[set] as? [[String: Any]]
         else { throw XCTSkip("contract-provisioning corpus not found at \(url.path)") }
@@ -63,6 +66,7 @@ final class ContractProvisioningTests: XCTestCase {
             Case(name:         c["name"] as! String,
                  frame:        hex(c["frame"] as! String),
                  receiverKeyD: hex(c["receiverKeyD"] as! String),
+                 pcid:         c["pcid"] as? String ?? "",
                  expected:     c["expected"] as! [String: Any])
         }
     }
@@ -186,32 +190,10 @@ final class ContractProvisioningTests: XCTestCase {
         }
     }
 
-    /// The same answers, signed the way ISO 15118-20 has it: over the `SignedInfo` as the schema of
-    /// XMLDSig alone encodes it. The cases above have the older form, and both have to pass.
-    func testAnIso20ContractSignedInTheFormOfTheStandardReachesTheSameVerdict() throws {
-
-        let cases = try Self.corpus("iso20", of: "Standalone.signature")
-
-        for c in cases {
-
-            let res = try XCTUnwrap(try CommonMessagesCodec.decodeAny(c.frame) as? CertificateInstallationRes, c.name)
-
-            XCTAssertEqual(Iso20ContractCheck.evaluate(res, headerSignature: res.header.signature),
-                           Iso20ContractVerdict(signaturePresent: c.expected["signaturePresent"] as! Bool,
-                                                references:       c.expected["references"] as! Int,
-                                                digestOk:         c.expected["digestOk"] as! Bool,
-                                                signatureOk:      c.expected["signatureOk"] as! Bool),
-                           "\(c.name)")
-        }
-
-        XCTAssertEqual(Set(cases.map(\.name)),
-                       ["install-standalone", "install-standalone-digest-tampered",
-                        "install-standalone-wrong-key"])
-    }
-
     /// The -20 half of the load-bearing check — and the one place the two protocols differ in outcome
     /// rather than in bytes: a wrong receiver here is refused by GCM's tag, where -2's CBC handed over
-    /// nonsense.
+    /// nonsense. The same tag refuses a key for another PCID or another certificate, and the corpus has
+    /// the forms both can take.
     func testTheUnwrappedIso20KeyIsTheOneCSharpUnwrapped() throws {
 
         for c in try Self.corpus("iso20") {
@@ -220,10 +202,14 @@ final class ContractProvisioningTests: XCTestCase {
             let data = res.signedInstallationData
             let oemKey = try P521.KeyAgreement.PrivateKey(rawRepresentation: Data(c.receiverKeyD))
 
+            let certificate = try V2GCertificate(der: data.contractCertificateChain.certificate)
+
             let recovered = try? ContractProvisioning20.recoverContractKey(
                 oemKey: oemKey,
                 dhPublicKey: data.dHPublicKey,
-                encryptedPrivateKey: try XCTUnwrap(data.sECP521_EncryptedPrivateKey, c.name))
+                encryptedPrivateKey: try XCTUnwrap(data.sECP521_EncryptedPrivateKey, c.name),
+                pcid: c.pcid,
+                contractCertificate: certificate)
 
             XCTAssertEqual(recovered != nil, c.expected["keyRecovered"] as! Bool, "\(c.name): keyRecovered")
 
@@ -236,42 +222,71 @@ final class ContractProvisioningTests: XCTestCase {
 
     func testAWrongIso20ReceiverIsRefusedByTheTagRatherThanYieldingNonsense() throws {
 
-        guard let c = try Self.corpus("iso20").first(where: { $0.name == "install-wrong-receiver" })
-        else { return XCTFail("the install-wrong-receiver case is gone") }
+        for name in ["install-wrong-receiver", "install-other-pcid", "install-other-key-identifier"] {
+
+            guard let c = try Self.corpus("iso20").first(where: { $0.name == name })
+            else { XCTFail("the \(name) case is gone"); continue }
+
+            let res = try CommonMessagesCodec.decodeAny(c.frame) as! CertificateInstallationRes
+            let data = res.signedInstallationData
+            let oemKey = try P521.KeyAgreement.PrivateKey(rawRepresentation: Data(c.receiverKeyD))
+            let certificate = try V2GCertificate(der: data.contractCertificateChain.certificate)
+            let wrapped = try XCTUnwrap(data.sECP521_EncryptedPrivateKey)
+
+            XCTAssertThrowsError(try ContractProvisioning20.recoverContractKey(
+                oemKey: oemKey, dhPublicKey: data.dHPublicKey, encryptedPrivateKey: wrapped,
+                pcid: c.pcid, contractCertificate: certificate), name) {
+                XCTAssertEqual($0 as? ContractProvisioningError, .authenticationFailed, name)
+            }
+        }
+    }
+
+    /// What the tag covers, written out: the PCID as letters and digits only, then eight octets in hex.
+    func testTheAdditionalDataIsThePcidAndTheSubjectKeyIdentifier() throws {
+
+        guard let c = try Self.corpus("iso20").first(where: { $0.name == "install-no-key-identifier" })
+        else { return XCTFail("the install-no-key-identifier case is gone") }
 
         let res = try CommonMessagesCodec.decodeAny(c.frame) as! CertificateInstallationRes
-        let oemKey = try P521.KeyAgreement.PrivateKey(rawRepresentation: Data(c.receiverKeyD))
+        let certificate = try V2GCertificate(
+            der: res.signedInstallationData.contractCertificateChain.certificate)
 
-        XCTAssertThrowsError(try ContractProvisioning20.recoverContractKey(
-            oemKey: oemKey,
-            dhPublicKey: res.signedInstallationData.dHPublicKey,
-            encryptedPrivateKey: try XCTUnwrap(res.signedInstallationData.sECP521_EncryptedPrivateKey))) {
-            XCTAssertEqual($0 as? ContractProvisioningError, .authenticationFailed)
-        }
+        let text = String(decoding: ContractProvisioning20.additionalData(
+            pcid: "van-ahe1m-000000-001", contractCertificate: certificate), as: UTF8.self)
+
+        XCTAssertNotNil(text.range(of: "^VANAHE1M0000000014[0-9A-F]{15}$", options: .regularExpression), text)
     }
 
     func testAnIso20FieldOfTheWrongWidthIsRefusedBeforeAnythingIsDecrypted() throws {
 
         let oemKey = P521.KeyAgreement.PrivateKey()
 
+        guard let first = try Self.corpus("iso20").first,
+              let res = try CommonMessagesCodec.decodeAny(first.frame) as? CertificateInstallationRes
+        else { return XCTFail("the -20 cases are gone") }
+        let certificate = try V2GCertificate(
+            der: res.signedInstallationData.contractCertificateChain.certificate)
+
         XCTAssertThrowsError(try ContractProvisioning20.recoverContractKey(
             oemKey: oemKey,
             dhPublicKey: [UInt8](repeating: 0, count: 132),
-            encryptedPrivateKey: [UInt8](repeating: 0, count: 94)))
+            encryptedPrivateKey: [UInt8](repeating: 0, count: 94),
+            pcid: "PCID", contractCertificate: certificate))
 
         var point = [UInt8](repeating: 0, count: 133)
         point[0] = 0x04
         XCTAssertThrowsError(try ContractProvisioning20.recoverContractKey(
             oemKey: oemKey,
             dhPublicKey: point,
-            encryptedPrivateKey: [UInt8](repeating: 0, count: 93)))
+            encryptedPrivateKey: [UInt8](repeating: 0, count: 93),
+            pcid: "PCID", contractCertificate: certificate))
     }
 
 
     func testTheCorpusStillCarriesItsNegatives() throws {
 
         let iso2 = Set(try Self.corpus("iso2").map(\.name))
-        for required in ["install-signed", "install-standalone", "install-unsigned",
+        for required in ["install-signed", "install-older-grammar", "install-unsigned",
                          "install-digest-tampered", "install-three-references",
                          "install-wrong-key", "install-wrong-receiver", "update-signed"] {
             XCTAssertTrue(iso2.contains(required), "the -2 \(required) case is gone")
@@ -279,7 +294,10 @@ final class ContractProvisioningTests: XCTestCase {
 
         let iso20 = Set(try Self.corpus("iso20").map(\.name))
         for required in ["install-signed", "install-unsigned", "install-digest-tampered",
-                         "install-wrong-uri", "install-wrong-key", "install-wrong-receiver"] {
+                         "install-wrong-uri", "install-wrong-key", "install-wrong-receiver",
+                         "install-older-grammar", "install-older-grammar-wrong-key",
+                         "install-other-pcid", "install-separated-pcid", "install-long-key-identifier",
+                         "install-no-key-identifier", "install-other-key-identifier"] {
             XCTAssertTrue(iso20.contains(required), "the -20 \(required) case is gone")
         }
     }

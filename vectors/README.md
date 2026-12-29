@@ -19,12 +19,17 @@ they must change when somebody means them to and never as a side effect of a tes
 | `Tariff.signature.vectors.json` | `TariffSignatureCorpusTests.RegenerateTheCorpus` |
 | `PriceSchedule.signature.vectors.json` | `PriceScheduleSignatureCorpusTests.RegenerateTheCorpus` |
 | `Contract.provisioning.vectors.json` | `ContractProvisioningCorpusTests.RegenerateTheCorpus` |
-| `Standalone.signature.vectors.json` | by hand, with WWCP_ISO15118 `052f736` — see below |
 
-`Standalone.signature.vectors.json` has the -20 price schedules and contracts of the two files above it
-once more, with the `SignedInfo` signed as [V2G20-1449] has it. They have the form our station used until
-2026-12-28, and a car has to accept both. The conformance repository still follows a WWCP_ISO15118 that
-does not, so its regenerators cannot write these yet; once it moves, the cases belong into those files.
+**What a station signs, and what it signed before.** Both standards want the `SignedInfo` encoded with
+the schema of XMLDSig alone ([V2G2-1020], [V2G20-1449]). Our own station does that since 2026-12-28, and
+the cases and recordings have that form unless they say otherwise. Before that it used the grammar of the
+message set. A car accepts both, so the older form keeps cases of its own: `older-grammar-*`,
+`install-older-grammar*` and `signed-msgdef`.
+
+**What the keys in `Contract.provisioning.vectors.json` are wrapped with** changed the same day. Until
+then the file pinned two key derivations that nobody else has, and three languages agreed on them. Now they
+are those of [V2G2-818] and [V2G20-2535], and a -20 key is bound to the car's PCID and to the contract
+certificate ([V2G20-2492]).
 
 ## Two kinds of file, and they are not interchangeable
 

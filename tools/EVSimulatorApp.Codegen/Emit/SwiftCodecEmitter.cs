@@ -252,6 +252,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                     PrimitiveKind.UInt16 => "UInt16",
                     PrimitiveKind.UInt32 => "UInt32",
                     PrimitiveKind.UInt64 => "UInt64",
+                    PrimitiveKind.Integer => "ExiInteger",
                     PrimitiveKind.String => "String",
                     PrimitiveKind.Binary => "[UInt8]",
                     _ => throw new NotSupportedException($"Swift back end: primitive {p.Kind} is not mapped."),
@@ -944,6 +945,9 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                     case ValueEncoding.SignedInt:
                         _sb.Append(ind).Append("ExiPrimitives.writeSignedInteger(w, Int64(").Append(expr).AppendLine("))");
                         break;
+                    case ValueEncoding.Integer:
+                        _sb.Append(ind).Append("ExiPrimitives.writeInteger(w, ").Append(expr).AppendLine(")");
+                        break;
                     case ValueEncoding.StringValue:
                     case ValueEncoding.AttributeValue:
                         _sb.Append(ind).Append("ExiPrimitives.writeStringValue(w, ").Append(expr).AppendLine(")");
@@ -1447,6 +1451,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                 ValueEncoding.SignedInt    => Convert(c, "try ExiPrimitives.readSignedInteger(r)"),
                 ValueEncoding.StringValue or ValueEncoding.AttributeValue
                                            => $"try ExiPrimitives.readStringValue(r, slot: \"{c.FieldName}\")",
+                ValueEncoding.Integer      => "try ExiPrimitives.readInteger(r)",
                 ValueEncoding.Binary       => "try ExiPrimitives.readBinary(r)",
                 ValueEncoding.NBitUnsigned nb =>
                     c.Type is TypeRef.Primitive { Kind: PrimitiveKind.Bool }
@@ -1570,7 +1575,10 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                     _sb.AppendLine("        w.writeBits(UInt32(exiHeader), 8)");
                     _sb.Append("        w.writeBits(").Append(f.EventCode).Append(", ").Append(bits)
                        .Append(")   // fragment SE(").Append(f.ElementName).AppendLine(")");
-                    _sb.Append("        encode").Append(f.TypeName).AppendLine("(w, content)");
+                    if (f.Relaxed is null)
+                        _sb.Append("        encode").Append(f.TypeName).AppendLine("(w, content)");
+                    else
+                        EmitRelaxedFragmentEncoder(f, f.Relaxed);
                     _sb.Append("        w.writeBits(").Append(plan.FragmentEndCode).Append(", ").Append(bits)
                        .AppendLine(")   // End Fragment (ED)");
                     _sb.AppendLine("        w.alignToByte()");
@@ -1587,7 +1595,10 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                     _sb.Append("            throw ExiError.invalidEventCode(\"not a ").Append(f.ElementName)
                        .AppendLine(" fragment\")");
                     _sb.AppendLine("        }");
-                    _sb.Append("        let result = try decode").Append(f.TypeName).AppendLine("(r)");
+                    if (f.Relaxed is null)
+                        _sb.Append("        let result = try decode").Append(f.TypeName).AppendLine("(r)");
+                    else
+                        EmitRelaxedFragmentDecoder(f, f.Relaxed);
                     _sb.Append("        guard try r.readBits(").Append(bits).Append(") == ")
                        .Append(plan.FragmentEndCode).AppendLine(" else {");
                     _sb.AppendLine("            throw ExiError.invalidEventCode(\"missing End Fragment\")");
@@ -1595,6 +1606,89 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                     _sb.AppendLine("        return result");
                     _sb.AppendLine("    }");
                 }
+            }
+
+            /// <summary>
+            /// The content of an element whose name is declared with several types — in ISO 15118 only
+            /// the <c>eMAID</c> of part 2. A fragment does not say which of them is meant, so EXI takes
+            /// a grammar in which every attribute of the set may follow and the value is an untyped
+            /// string. Mirrors <c>CodecEmitter</c>; the codes come from <c>GrammarBuilder</c>.
+            /// </summary>
+            private void EmitRelaxedFragmentEncoder(FragmentPlan f, RelaxedFragmentPlan relaxed)
+            {
+                var attributes = plan.ComplexTypes[f.TypeName].Attributes!;
+
+                for (var i = 0; i < attributes.Count; i++)
+                {
+                    var a      = attributes[i];
+                    var access = "content." + Prop(a.FieldName);
+                    var indent = "        ";
+
+                    if (!a.Required)
+                    {
+                        _sb.Append("        if let v = ").Append(access).AppendLine(" {");
+                        access = "v";
+                        indent = "            ";
+                    }
+
+                    _sb.Append(indent).Append("w.writeBits(").Append(relaxed.AttributeEventCodes[i]).Append(", ")
+                       .Append(relaxed.StartBits).Append(")   // AT(").Append(a.XsdName)
+                       .AppendLine("), element fragment grammar");
+                    _sb.Append(indent).Append("ExiPrimitives.writeStringValue(w, ").Append(access).AppendLine(")");
+
+                    if (!a.Required) _sb.AppendLine("        }");
+                }
+
+                _sb.Append("        w.writeBits(").Append(relaxed.ValueEventCode).Append(", ")
+                   .Append(relaxed.StartBits).AppendLine(")   // CH");
+                _sb.AppendLine("        ExiPrimitives.writeStringValue(w, content.value)");
+                _sb.Append("        w.writeBits(").Append(relaxed.EndEventCode).Append(", ")
+                   .Append(relaxed.ContentBits).AppendLine(")   // element EE");
+            }
+
+            /// <summary>The counterpart of <see cref="EmitRelaxedFragmentEncoder"/>.</summary>
+            private void EmitRelaxedFragmentDecoder(FragmentPlan f, RelaxedFragmentPlan relaxed)
+            {
+                var attributes = plan.ComplexTypes[f.TypeName].Attributes!;
+
+                foreach (var a in attributes)
+                    _sb.Append("        var ").Append(Local(a.FieldName)).AppendLine(": String?");
+
+                _sb.Append("        var _code = try r.readBits(").Append(relaxed.StartBits).AppendLine(")");
+
+                for (var i = 0; i < attributes.Count; i++)
+                {
+                    var a = attributes[i];
+
+                    _sb.Append("        if _code == ").Append(relaxed.AttributeEventCodes[i]).AppendLine(" {");
+                    _sb.Append("            ").Append(Local(a.FieldName))
+                       .Append(" = try ExiPrimitives.readStringValue(r, slot: \"").Append(a.FieldName).AppendLine("\")");
+                    _sb.Append("            _code = try r.readBits(").Append(relaxed.StartBits).AppendLine(")");
+                    _sb.AppendLine("        }");
+                    if (a.Required)
+                    {
+                        // A new name: `guard let` cannot shadow a variable of its own scope.
+                        _sb.Append("        guard let ").Append(Local(a.FieldName)).Append("Read = ")
+                           .Append(Local(a.FieldName)).AppendLine(" else {");
+                        _sb.Append("            throw ExiError.invalidEventCode(\"missing attribute ")
+                           .Append(a.XsdName).AppendLine("\")");
+                        _sb.AppendLine("        }");
+                    }
+                }
+
+                _sb.Append("        guard _code == ").Append(relaxed.ValueEventCode).AppendLine(" else {");
+                _sb.Append("            throw ExiError.invalidEventCode(\"").Append(f.ElementName).AppendLine(" fragment\")");
+                _sb.AppendLine("        }");
+                _sb.AppendLine("        let _value = try ExiPrimitives.readStringValue(r, slot: \"Value\")");
+                _sb.Append("        guard try r.readBits(").Append(relaxed.ContentBits).Append(") == ")
+                   .Append(relaxed.EndEventCode).AppendLine(" else {");
+                _sb.Append("            throw ExiError.invalidEventCode(\"").Append(f.ElementName).AppendLine(" fragment\")");
+                _sb.AppendLine("        }");
+                _sb.Append("        let result = ").Append(f.TypeName).Append('(');
+                foreach (var a in attributes)
+                    _sb.Append(Prop(a.FieldName)).Append(": ").Append(Local(a.FieldName))
+                       .Append(a.Required ? "Read, " : ", ");
+                _sb.AppendLine("value: _value)");
             }
 
             // ── simpleContent with optional attributes ───────────────────────────────────────────

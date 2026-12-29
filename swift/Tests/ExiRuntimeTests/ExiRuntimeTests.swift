@@ -112,6 +112,40 @@ final class ExiPrimitivesTests: XCTestCase {
                        [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xBF, 0x80])
     }
 
+    // MARK: xs:integer — the same encoding without an upper end
+
+    func testAnIntegerWithin64BitsHasTheBitsOfASignedInteger() {
+        // xs:integer was read as xs:long until 2026-12-29.
+        for value in [0, 1, -1, 127, 128, -128, -129, Int64.max, Int64.min] {
+            XCTAssertEqual(encoded { ExiPrimitives.writeInteger($0, ExiInteger(value)) },
+                           encoded { ExiPrimitives.writeSignedInteger($0, value) }, "\(value)")
+            XCTAssertEqual(ExiInteger(value).description, "\(value)")
+        }
+    }
+
+    func testAnIntegerBeyond64BitsRoundTrips() throws {
+        // 128 bits, and the 160 that RFC 5280 allows the serial number of a certificate.
+        for text in ["170141183460469231731687303715884105728", "-170141183460469231731687303715884105728",
+                     "1461501637330902918203684832716283019655932542975"] {
+            let value = try XCTUnwrap(ExiInteger(text))
+            let bytes = encoded { ExiPrimitives.writeInteger($0, value) }
+            XCTAssertEqual(try ExiPrimitives.readInteger(BitReader(bytes)), value)
+            XCTAssertEqual(value.description, text)
+        }
+    }
+
+    func testAnIntegerThatDoesNotEndIsRefused() {
+        XCTAssertThrowsError(try ExiPrimitives.readInteger(BitReader([UInt8](repeating: 0xFF, count: 200)))) {
+            XCTAssertEqual($0 as? ExiError, .integerTooLong)
+        }
+    }
+
+    func testAnIntegerIsReadFromDecimalDigitsOnly() {
+        for text in ["", "-", "+", "1.5", "0x10", " 1", "1-"] { XCTAssertNil(ExiInteger(text), text) }
+        XCTAssertEqual(ExiInteger("-0"), 0)
+        XCTAssertEqual(ExiInteger("007"), 7)
+    }
+
     // MARK: String values — miss-only on encode
 
     func testStringValueMissCarriesLengthPlusTwo() {

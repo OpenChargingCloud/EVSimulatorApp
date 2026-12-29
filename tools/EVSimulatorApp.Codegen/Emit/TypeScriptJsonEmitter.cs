@@ -434,6 +434,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
         {
             PrimitiveKind.Int64  => $"{access}.toString()",
             PrimitiveKind.UInt64 => $"{access}.toString()",
+            PrimitiveKind.Integer => $"{access}.toString()",
             PrimitiveKind.Binary => $"JsonPrimitives.toHex({access})",
             _                    => access,
         };
@@ -485,6 +486,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                 PrimitiveKind.UInt16 => "int",
                 PrimitiveKind.UInt32 => "int",
                 PrimitiveKind.UInt64 => "big",
+                PrimitiveKind.Integer => "big",
                 PrimitiveKind.String => "stringValue",
                 PrimitiveKind.Binary => "binary",
                 _ => throw new NotSupportedException($"TypeScript JSON back end: primitive '{kind}'."),
@@ -582,6 +584,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                 PrimitiveKind.UInt16 => "UShort",
                 PrimitiveKind.UInt32 => "UInt",
                 PrimitiveKind.UInt64 => "ULong",
+                PrimitiveKind.Integer => "BigInteger",
                 PrimitiveKind.String => "String",
                 PrimitiveKind.Binary => "ByteArray",
                 _ => throw new NotSupportedException($"TypeScript JSON back end: primitive {p.Kind}."),

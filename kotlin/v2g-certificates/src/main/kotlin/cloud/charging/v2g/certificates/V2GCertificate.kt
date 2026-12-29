@@ -6,6 +6,8 @@ import org.bouncycastle.asn1.x509.CRLDistPoint
 import org.bouncycastle.asn1.x509.DistributionPointName
 import org.bouncycastle.asn1.x509.GeneralName
 import org.bouncycastle.asn1.x509.GeneralNames
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
+import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.util.Date
@@ -118,6 +120,20 @@ class V2GCertificate(val der: ByteArray) {
                 .filter { it.tagNo == GeneralName.uniformResourceIdentifier }
                 .map { ASN1IA5String.getInstance(it.name).string }
         } ?: emptyList()
+
+    /**
+     * The subject key identifier: the one in the certificate, whatever its length, and where it has none
+     * the one ISO 15118-20 wants ([V2G20-1852]) — method 2 of RFC 5280 §4.2.1.2, eight octets, `0100`
+     * followed by the last 60 bits of the SHA-1 of the public key.
+     */
+    val subjectKeyIdentifier: ByteArray
+        get() = x509.getExtensionValue("2.5.29.14")?.let { raw ->
+            // An OCTET STRING in the OCTET STRING every extension value is wrapped in.
+            ASN1OctetString.getInstance(ASN1OctetString.getInstance(raw).octets).octets
+        } ?: MessageDigest.getInstance("SHA-1")
+            .digest(SubjectPublicKeyInfo.getInstance(publicKeyDer).publicKeyData.bytes)
+            .copyOfRange(12, 20)
+            .also { it[0] = (0x40 or (it[0].toInt() and 0x0F)).toByte() }
 
     /** The subject public key, DER-encoded — for asking whether two certificates carry the *same*
      *  key, which separates a CA renewing itself from a different CA taking its name. */

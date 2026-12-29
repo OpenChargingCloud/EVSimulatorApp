@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BitReader, BitWriter, ExiPrimitives } from "../src/runtime/index.ts";
+import { BitReader, BitWriter, ExiError, ExiPrimitives, JsonPrimitives } from "../src/runtime/index.ts";
 
 /**
  * The TypeScript runtime against the primitive corpus the other three back ends are held to.
@@ -121,4 +121,35 @@ test("the corpus still covers the two traps JavaScript sets", () => {
     w.alignToByte();
 
     assert.equal(ExiPrimitives.readUnsignedInteger(new BitReader(w.bytes)), 9007199254740993n);
+});
+
+
+test("an xs:integer has no upper end below 512 bits", () => {
+
+    const written = (write: (w: BitWriter) => void) => {
+        const w = new BitWriter();
+        write(w);
+        w.alignToByte();
+        return w.bytes;
+    };
+
+    // Within 64 bits the two are the same bits: xs:integer was read as xs:long until 2026-12-29.
+    for (const value of [0n, 1n, -1n, 127n, 128n, -128n, -129n, 9223372036854775807n, -9223372036854775808n]) {
+        assert.deepEqual(written(w => ExiPrimitives.writeInteger(w, value)),
+                         written(w => ExiPrimitives.writeSignedInteger(w, value)), `${value}`);
+    }
+
+    // 128 bits, and the 160 that RFC 5280 allows the serial number of a certificate.
+    for (const value of [170141183460469231731687303715884105728n, -170141183460469231731687303715884105728n,
+                         1461501637330902918203684832716283019655932542975n]) {
+        const bytes = written(w => ExiPrimitives.writeInteger(w, value));
+        assert.equal(ExiPrimitives.readInteger(new BitReader(bytes)), value);
+        assert.equal(JsonPrimitives.big(value.toString(), "x509SerialNumber", "X509IssuerSerialType"), value);
+    }
+});
+
+
+test("an xs:integer that does not end is refused", () => {
+    assert.throws(() => ExiPrimitives.readInteger(new BitReader(new Uint8Array(200).fill(0xFF))),
+                  (e: any) => e instanceof ExiError && e.kind === "integerTooLong");
 });

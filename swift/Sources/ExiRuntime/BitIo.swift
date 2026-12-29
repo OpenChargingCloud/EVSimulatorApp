@@ -12,6 +12,8 @@ public enum ExiError: Error, Equatable {
     case unsignedIntegerOverflow
     /// An EXI Integer's magnitude does not fit a signed 64-bit value.
     case signedIntegerOutOfRange
+    /// An EXI Integer is longer than 512 bits, the most this runtime reads.
+    case integerTooLong
     /// A string value-table hit named a slot the partition does not have.
     case valueTableHitOutOfRange(id: Int, partitionSize: Int)
     /// A code point in a string value is not a valid Unicode scalar.
