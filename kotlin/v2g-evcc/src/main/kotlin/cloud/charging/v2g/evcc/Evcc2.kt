@@ -232,8 +232,8 @@ class Evcc2(
         // Read once into a local: `pnc` is settable, and Kotlin will not smart-cast a mutable
         // property across the calls below.
         val credentials = pnc
-        val contract = credentials != null &&
-                       discovery.paymentOptionList.paymentOption.contains(PaymentOption.Contract)
+        val paymentOption = selectPaymentOption(discovery)
+        val contract = paymentOption == PaymentOption.Contract
 
         // Contract provisioning is a value-added service in -2: it has to be *found* in the station's
         // ServiceList and then selected by id, where -20 needs only a flag in AuthorizationSetupRes.
@@ -252,7 +252,7 @@ class Evcc2(
                     ?: if (provisioning.action == Iso2CertificateAction.Update) 2 else 1)
 
         send<PaymentServiceSelectionResType>(PaymentServiceSelectionReqType(
-            if (contract) PaymentOption.Contract else PaymentOption.ExternalPayment,
+            paymentOption,
             SelectedServiceListType(selected)))
 
         if (certificateService != null && provisioning != null)
@@ -699,6 +699,28 @@ class Evcc2(
             "ServiceDiscovery: the station offers no ${if (mode == PowerMode.Dc) "DC" else "AC"} " +
             "energy transfer mode (offered: " +
             (if (offered.isEmpty()) "none" else offered.joinToString(", ")) + ").")
+    }
+
+
+    /**
+     * How this car is going to pay: by contract when it has one and the station takes it, else by
+     * external payment — and only by what is on offer.
+     *
+     * External payment used to be the answer whenever it was not a contract, offered or not. A station
+     * that resumes a paused contract session offers `Contract` alone ([V2G2-741]), and so does one set
+     * up that way; EVerest answered `FAILED_PaymentSelectionInvalid`, rightly (2026-12-29).
+     */
+    private fun selectPaymentOption(discovery: ServiceDiscoveryResType): PaymentOption {
+
+        val offered = discovery.paymentOptionList.paymentOption
+
+        if (pnc != null && PaymentOption.Contract in offered) return PaymentOption.Contract
+        if (PaymentOption.ExternalPayment in offered)         return PaymentOption.ExternalPayment
+
+        throw SessionAborted(
+            "ServiceDiscovery: the station offers no payment option this car can use (offered: " +
+            (if (offered.isEmpty()) "none" else offered.joinToString(", ")) +
+            "; the car has ${if (pnc == null) "no contract" else "a contract"}).")
     }
 
 

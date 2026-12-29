@@ -23,10 +23,11 @@ final class Evcc2EnergyTransferModeTests: XCTestCase {
                         body: BodyType(bodyElement: body))))
     }
 
-    private func discovery(_ offered: [EnergyTransferMode], serviceId: UInt16 = 1) -> ServiceDiscoveryResType {
+    private func discovery(_ offered: [EnergyTransferMode], serviceId: UInt16 = 1,
+                           payment: PaymentOption = .ExternalPayment) -> ServiceDiscoveryResType {
         ServiceDiscoveryResType(
             responseCode: .OK,
-            paymentOptionList: PaymentOptionListType(paymentOption: [.ExternalPayment]),
+            paymentOptionList: PaymentOptionListType(paymentOption: [payment]),
             chargeService: ChargeServiceType(
                 serviceID: serviceId, serviceCategory: .EVCharging, freeService: true,
                 supportedEnergyTransferMode: SupportedEnergyTransferModeType(energyTransferMode: offered)))
@@ -112,5 +113,27 @@ final class Evcc2EnergyTransferModeTests: XCTestCase {
 
         XCTAssertEqual(selection.selectedServiceList.selectedService.first?.serviceID, 7,
             "the EV selected the station's ChargeService id, not the 1 it used to hard-code")
+    }
+
+
+    /// The payment option is the station's to offer as well — C#'s `ACarSelectsNothingThatIsNotOffered`.
+    /// A car without a contract used to select external payment at a station offering only `Contract`.
+    func testACarWithoutAContractStopsWhereOnlyContractIsOffered() throws {
+
+        let station = ScriptedStation([
+            ScriptedStation.sapOk(),
+            res(SessionSetupResType(responseCode: .OK_NewSessionEstablished, eVSEID: "DE*ABC*E1")),
+            res(discovery([.AC_three_phase_core], payment: .Contract)),
+        ])
+
+        try SapHandshake.runEvccSide(station.stream, .iso15118_2, .ac)
+        XCTAssertThrowsError(try Evcc2(station.stream, .ac).run()) { error in
+            let text = String(describing: error)
+            XCTAssertTrue(text.contains("offered: Contract"), text)
+            XCTAssertTrue(text.contains("no contract"), text)
+        }
+
+        XCTAssertEqual(station.sessionRequestPayloads().count, 2,
+            "SessionSetup and ServiceDiscovery, no selection")
     }
 }

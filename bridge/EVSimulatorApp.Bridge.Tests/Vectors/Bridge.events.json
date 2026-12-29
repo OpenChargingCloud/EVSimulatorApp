@@ -3577,7 +3577,7 @@
         "direction": "in",
         "payloadType": "0x8001",
         "messageName": "ServiceDiscoveryResType",
-        "exi": "01fe8001000000178098020282c3034383c40451c00008004011050c050248",
+        "exi": "01fe8001000000178098020282c3034383c40451c0012004011050c0502480",
         "json": {
           "@context": "urn:iso:15118:2:2013:MsgDef",
           "@type": "V2G_Message",
@@ -3593,7 +3593,6 @@
               "paymentOptionList": {
                 "@type": "PaymentOptionListType",
                 "paymentOption": [
-                  "Contract",
                   "ExternalPayment"
                 ]
               },
@@ -3777,7 +3776,7 @@
         "direction": "in",
         "payloadType": "0x8001",
         "messageName": "ChargeParameterDiscoveryResType",
-        "exi": "01fe8001000000258098020282c3034383c40450a00000000000240700c50a0560a80000006207300818604000",
+        "exi": "01fe8001000000258098020282c3034383c40450a000000000002e05c0c50a0560a80000006207300818604000",
         "json": {
           "@context": "urn:iso:15118:2:2013:MsgDef",
           "@type": "V2G_Message",
@@ -3805,7 +3804,7 @@
                           "timeInterval": {
                             "@type": "RelativeTimeIntervalType",
                             "start": 0,
-                            "duration": 3600
+                            "duration": 3000
                           },
                           "pMax": {
                             "@type": "PhysicalValueType",

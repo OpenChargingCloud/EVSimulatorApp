@@ -208,8 +208,8 @@ public final class Evcc2 {
 
         // Plug & Charge only if we have credentials AND the station offers it; otherwise EIM.
         let credentials = pnc
-        let contract = credentials != nil
-            && discovery.paymentOptionList.paymentOption.contains(.Contract)
+        let paymentOption = try selectPaymentOption(discovery)
+        let contract = paymentOption == .Contract
 
         // Contract provisioning is a value-added service in -2: it has to be *found* in the station's
         // ServiceList and then selected by id, where -20 needs only a flag in AuthorizationSetupRes.
@@ -226,7 +226,7 @@ public final class Evcc2 {
         }
 
         let _: PaymentServiceSelectionResType = try send(PaymentServiceSelectionReqType(
-            selectedPaymentOption: contract ? .Contract : .ExternalPayment,
+            selectedPaymentOption: paymentOption,
             selectedServiceList: SelectedServiceListType(selectedService: selected)))
 
         if certificateService != nil, let request = certInstallRequest {
@@ -658,6 +658,26 @@ public final class Evcc2 {
             "ServiceDiscovery: the station offers no \(mode == .dc ? "DC" : "AC") energy transfer "
           + "mode (offered: "
           + (offered.isEmpty ? "none" : offered.map { "\($0)" }.joined(separator: ", ")) + ").")
+    }
+
+
+    /// How this car is going to pay: by contract when it has one and the station takes it, else by
+    /// external payment — and only by what is on offer.
+    ///
+    /// External payment used to be the answer whenever it was not a contract, offered or not. A station
+    /// that resumes a paused contract session offers `Contract` alone ([V2G2-741]), and so does one set
+    /// up that way; EVerest answered `FAILED_PaymentSelectionInvalid`, rightly (2026-12-29).
+    private func selectPaymentOption(_ discovery: ServiceDiscoveryResType) throws -> PaymentOption {
+
+        let offered = discovery.paymentOptionList.paymentOption
+
+        if pnc != nil && offered.contains(.Contract) { return .Contract }
+        if offered.contains(.ExternalPayment)        { return .ExternalPayment }
+
+        let names = offered.isEmpty ? "none" : offered.map { "\($0)" }.joined(separator: ", ")
+        let has   = pnc == nil ? "no contract" : "a contract"
+        throw SessionAborted("ServiceDiscovery: the station offers no payment option this car can use "
+                             + "(offered: \(names); the car has \(has)).")
     }
 
 

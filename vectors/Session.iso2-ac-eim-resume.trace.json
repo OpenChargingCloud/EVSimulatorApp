@@ -4,7 +4,7 @@
   "name": "iso2-ac-eim-resume",
   "protocol": "iso15118-2",
   "mode": "ac",
-  "note": "The connection after that pause: the SessionSetupReq header carries the paused session\u0027s id instead of the all-zero one, and the station answers OK_OldSessionJoined ([V2G2-740]). Everything else runs again \u2014 a -2 resume repeats discovery, payment selection and authorization \u2014 so the second visible difference is the only other one: EAmount asks for 22 kWh less the 552 Wh the paused session already took ([V2G2-743]).",
+  "note": "The connection after that pause: the SessionSetupReq header carries the paused session\u0027s id instead of the all-zero one, and the station answers OK_OldSessionJoined ([V2G2-740]). Everything else runs again \u2014 a -2 resume repeats discovery, payment selection and authorization \u2014 with three differences: EAmount asks for 22 kWh less the 552 Wh the paused session already took ([V2G2-743]), and the station offers only the payment option selected before and a schedule shorter by the ten minutes the pause lasted ([V2G2-741]).",
   "exchanges": [
     {
       "index": 0,
@@ -42,7 +42,7 @@
       "response": {
         "payloadType": "0x8001",
         "message": "ServiceDiscoveryResType",
-        "frame": "01fe8001000000178098020282c3034383c40451c00008004011050c050248"
+        "frame": "01fe8001000000178098020282c3034383c40451c0012004011050c0502480"
       }
     },
     {
@@ -81,7 +81,7 @@
       "response": {
         "payloadType": "0x8001",
         "message": "ChargeParameterDiscoveryResType",
-        "frame": "01fe8001000000258098020282c3034383c40450a00000000000240700c50a0560a80000006207300818604000"
+        "frame": "01fe8001000000258098020282c3034383c40450a000000000002e05c0c50a0560a80000006207300818604000"
       }
     },
     {
