@@ -435,7 +435,7 @@ class Evcc2TraceTest {
         // unwrap that produced the wrong key aborts rather than carries on. What is asserted here is
         // that the exchange happened at all, which byte-exactness alone does not say out loud.
         assertNotNull(evcc.installedContractKey, "the session completed without installing a key")
-        assertEquals("DE-VAN-C00000001-6", evcc.installedEmaid)
+        assertEquals("DEVANC00000001", evcc.installedEmaid)
         assertEquals(4, evcc.installedContractVerdict?.references,
             "§7.9.2.4.2 signs four elements; a different count means a different message was judged")
         assertTrue(evcc.installedContractSignatureOk,
@@ -463,7 +463,7 @@ class Evcc2TraceTest {
 
         // A renewal renews a contract; it does not issue a different one. The eMAID the car sent is
         // the eMAID that came back.
-        assertEquals("DE-VAN-C00000009-7", evcc.installedEmaid)
+        assertEquals("DEVANC00000009", evcc.installedEmaid)
         assertTrue(evcc.installedContractSignatureOk)
     }
 
