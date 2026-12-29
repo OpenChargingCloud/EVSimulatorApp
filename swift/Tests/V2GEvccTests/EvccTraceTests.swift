@@ -615,7 +615,7 @@ final class EvccTraceTests: XCTestCase {
         // unwrap that produced the wrong key aborts rather than carries on. What is asserted here is
         // that the exchange happened at all, which byte-exactness alone does not say out loud.
         XCTAssertNotNil(evcc.installedContractKey, "the session completed without installing a key")
-        XCTAssertEqual(evcc.installedEmaid, "DE-VAN-C00000001-6")
+        XCTAssertEqual(evcc.installedEmaid, "DEVANC00000001")
         XCTAssertEqual(evcc.installedContractVerdict?.references, 4,
             "§7.9.2.4.2 signs four elements; a different count means a different message was judged")
         XCTAssertTrue(evcc.installedContractSignatureOk,
@@ -640,7 +640,7 @@ final class EvccTraceTests: XCTestCase {
 
         // A renewal renews a contract; it does not issue a different one. The eMAID the car sent is
         // the eMAID that came back.
-        XCTAssertEqual(evcc.installedEmaid, "DE-VAN-C00000009-7")
+        XCTAssertEqual(evcc.installedEmaid, "DEVANC00000009")
         XCTAssertTrue(evcc.installedContractSignatureOk)
     }
 

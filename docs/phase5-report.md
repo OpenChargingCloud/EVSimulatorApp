@@ -218,7 +218,7 @@ Nothing below blocks the happy-path simulation; each is honestly out of scope or
   `Signature verified successfully`; `evcc --contract-cert`, Josev-form signing via `XmlDsigInteropSign`).
   Contract **provisioning** (`CertificateInstallation`) is now also live to the maximum an independent stack
   allows (`2026-07-22-iso20-certinstall-sdp`): our SECC verifies Josev's real signed req and issues a
-  signed res Josev fully validates before hitting its own `NotImplementedError` (Josev implements
+  signed res Josev decodes (its signature is never looked at) before hitting its own `NotImplementedError` (Josev implements
   cert-install on neither side); the full roundtrip incl. working-key unwrap runs in-repo. Remaining honest
   gap: the provisioning *crypto octets* (ECDH/KDF/AES-GCM wrap in `ContractProvisioning`) have **no external
   oracle** — schema-valid and round-trip-tested, but self-consistent only, unlike every wire message.
