@@ -31,7 +31,7 @@ internal fun toJsonSignatureMethodType(value: SignatureMethodType): JsonObject {
     json["@type"] = JsonValue.of("SignatureMethodType")
 
     json["algorithm"] = JsonValue.of(value.algorithm)
-    value.hMACOutputLength?.let { json["hmacOutputLength"] = JsonValue.of(JsonPrimitives.fromInt64(it)) }
+    value.hMACOutputLength?.let { json["hmacOutputLength"] = JsonValue.of(JsonPrimitives.fromInteger(it)) }
 
     value.aNY?.let { json["any"] = JsonValue.of(JsonPrimitives.toHex(it)) }
 
@@ -41,7 +41,7 @@ internal fun toJsonSignatureMethodType(value: SignatureMethodType): JsonObject {
 internal fun parseJsonSignatureMethodType(json: JsonObject): SignatureMethodType =
     SignatureMethodType(
         JsonPrimitives.stringValue(JsonPrimitives.required(json, "algorithm", "SignatureMethodType"), "algorithm", "SignatureMethodType"),
-        JsonPrimitives.optional(json, "hmacOutputLength")?.let { JsonPrimitives.int64(it, "hmacOutputLength", "SignatureMethodType") },
+        JsonPrimitives.optional(json, "hmacOutputLength")?.let { JsonPrimitives.integer(it, "hmacOutputLength", "SignatureMethodType") },
         JsonPrimitives.optional(json, "any")?.let { JsonPrimitives.binary(it, "any", "SignatureMethodType") }
     )
 

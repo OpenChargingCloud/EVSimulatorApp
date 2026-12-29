@@ -148,6 +148,19 @@ public struct V2GCertificate: Sendable {
                                                      for: other.certificate)) ?? false
     }
 
+    /// The subject key identifier: the one in the certificate, whatever its length, and where it has
+    /// none the one ISO 15118-20 wants ([V2G20-1852]) — method 2 of RFC 5280 §4.2.1.2, eight octets,
+    /// `0100` followed by the last 60 bits of the SHA-1 of the public key.
+    public var subjectKeyIdentifier: [UInt8] {
+        if let present = try? certificate.extensions.subjectKeyIdentifier {
+            return Array(present.keyIdentifier)
+        }
+        // `hash:` is method 1, the whole SHA-1 of the same octets; method 2 is its tail.
+        var identifier = Array(SubjectKeyIdentifier(hash: certificate.publicKey).keyIdentifier.suffix(8))
+        identifier[0] = 0x40 | (identifier[0] & 0x0F)
+        return identifier
+    }
+
     /// The subject public key, DER-encoded — for asking whether two certificates carry the *same*
     /// key, which is what separates a CA renewing itself from a different CA taking its name.
     public var publicKeyDer: [UInt8] {

@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 @testable import ExiIso2
 
@@ -84,6 +85,27 @@ final class Iso2FragmentVectorTests: XCTestCase {
         }
 
         XCTAssertTrue(failures.isEmpty, "fragments differ:\n" + failures.joined(separator: "\n"))
+    }
+
+    /// `eMAID` is declared with two types in ISO 15118-2, so its fragment has another grammar than its
+    /// type. libcbv2g does not know that, and neither did this port until 2026-12-29: what it digested
+    /// was something else than what the contract was signed over. The digests are out of signatures of
+    /// Hubject's provisioning service, as the examples of its Open Plug&Charge Protocol 1.0.0 have them.
+    func testAnEMAIDIsDigestedTheWayAProvisioningServiceDoesIt() throws {
+
+        for (emaid, digest) in [
+            ("EMP99CQATEST001", "00638ebb0eb4ec11d1fcc68aa70000b28cd703311e25ba40921645718f9039dd"),
+            ("EMP99CQAPAB004",  "516c9d1eb395c6d06101a21b8566804529aefefad96f5cf6ec8fe8be4226bd09")
+        ] {
+            let fragment = Iso15118_2Codec.encodeFragment_eMAID(EMAIDType(id: "ID4", value: emaid))
+
+            XCTAssertEqual(SHA256.hash(data: fragment).map { String(format: "%02x", $0) }.joined(),
+                           digest, emaid)
+
+            let read = try Iso15118_2Codec.decodeFragment_eMAID(fragment)
+            XCTAssertEqual(read.id,    "ID4")
+            XCTAssertEqual(read.value, emaid)
+        }
     }
 
     /// A fragment carries no document wrapper, so its bytes must differ from the same content

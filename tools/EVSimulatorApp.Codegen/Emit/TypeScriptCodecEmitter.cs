@@ -363,6 +363,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                         _ = c.Value switch
                         {
                             ValueEncoding.StringValue or ValueEncoding.UnsignedInt or ValueEncoding.SignedInt
+                                or ValueEncoding.Integer
                                 or ValueEncoding.Binary or ValueEncoding.NBitUnsigned or ValueEncoding.EnumIndex
                                 or ValueEncoding.ComplexRef or ValueEncoding.OpaqueElement
                                 or ValueEncoding.SubstitutionChoice or ValueEncoding.InlineChoice => true,
@@ -557,6 +558,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                     PrimitiveKind.UInt16 => "number",
                     PrimitiveKind.UInt32 => "number",
                     PrimitiveKind.UInt64 => "bigint",
+                    PrimitiveKind.Integer => "bigint",
                     PrimitiveKind.String => "string",
                     PrimitiveKind.Binary => "Uint8Array",
                     _ => throw new NotSupportedException($"TypeScript back end: primitive {p.Kind}."),
@@ -827,7 +829,10 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                     _sb.AppendLine("        w.writeBits(0x80, 8);");
                     _sb.Append("        w.writeBits(").Append(f.EventCode).Append(", ").Append(bits)
                        .Append(");   // fragment SE(").Append(f.ElementName).AppendLine(")");
-                    _sb.Append("        encode").Append(f.TypeName).AppendLine("(w, content);");
+                    if (f.Relaxed is null)
+                        _sb.Append("        encode").Append(f.TypeName).AppendLine("(w, content);");
+                    else
+                        EmitRelaxedFragmentEncoder(f, f.Relaxed);
                     _sb.Append("        w.writeBits(").Append(plan.FragmentEndCode).Append(", ").Append(bits)
                        .AppendLine(");   // End Fragment (ED)");
                     _sb.AppendLine("        w.alignToByte();");
@@ -842,13 +847,87 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                     _sb.Append("        if (r.readBits(").Append(bits).Append(") !== ").Append(f.EventCode)
                        .Append(") throw ExiError.invalidEventCode(\"not a ").Append(KStr(f.ElementName))
                        .AppendLine(" fragment\");");
-                    _sb.Append("        const result = decode").Append(f.TypeName).AppendLine("(r);");
+                    if (f.Relaxed is null)
+                        _sb.Append("        const result = decode").Append(f.TypeName).AppendLine("(r);");
+                    else
+                        EmitRelaxedFragmentDecoder(f, f.Relaxed);
                     _sb.Append("        if (r.readBits(").Append(bits).Append(") !== ").Append(plan.FragmentEndCode)
                        .AppendLine(") throw ExiError.invalidEventCode(\"missing End Fragment\");");
                     _sb.AppendLine("        return result;");
                     _sb.AppendLine("    },");
                     _sb.AppendLine();
                 }
+            }
+
+            /// <summary>
+            /// The content of an element whose name is declared with several types — in ISO 15118 only
+            /// the <c>eMAID</c> of part 2. A fragment does not say which of them is meant, so EXI takes
+            /// a grammar in which every attribute of the set may follow and the value is an untyped
+            /// string. Mirrors <c>CodecEmitter</c>; the codes come from <c>GrammarBuilder</c>.
+            /// </summary>
+            private void EmitRelaxedFragmentEncoder(FragmentPlan f, RelaxedFragmentPlan relaxed)
+            {
+                var attributes = plan.ComplexTypes[f.TypeName].Attributes!;
+
+                for (var i = 0; i < attributes.Count; i++)
+                {
+                    var a      = attributes[i];
+                    var access = "content." + Prop(a.FieldName);
+                    var indent = a.Required ? "        " : "            ";
+
+                    if (!a.Required)
+                        _sb.Append("        if (").Append(access).AppendLine(" !== null) {");
+
+                    _sb.Append(indent).Append("w.writeBits(").Append(relaxed.AttributeEventCodes[i]).Append(", ")
+                       .Append(relaxed.StartBits).Append(");   // AT(").Append(a.XsdName)
+                       .AppendLine("), element fragment grammar");
+                    _sb.Append(indent).Append("ExiPrimitives.writeStringValue(w, ").Append(access).AppendLine(");");
+
+                    if (!a.Required) _sb.AppendLine("        }");
+                }
+
+                _sb.Append("        w.writeBits(").Append(relaxed.ValueEventCode).Append(", ")
+                   .Append(relaxed.StartBits).AppendLine(");   // CH");
+                _sb.AppendLine("        ExiPrimitives.writeStringValue(w, content.value);");
+                _sb.Append("        w.writeBits(").Append(relaxed.EndEventCode).Append(", ")
+                   .Append(relaxed.ContentBits).AppendLine(");   // element EE");
+            }
+
+            /// <summary>The counterpart of <see cref="EmitRelaxedFragmentEncoder"/>.</summary>
+            private void EmitRelaxedFragmentDecoder(FragmentPlan f, RelaxedFragmentPlan relaxed)
+            {
+                var attributes = plan.ComplexTypes[f.TypeName].Attributes!;
+
+                foreach (var a in attributes)
+                    _sb.Append("        let ").Append(Local(a.FieldName)).AppendLine(": string | null = null;");
+
+                _sb.Append("        let _code = r.readBits(").Append(relaxed.StartBits).AppendLine(");");
+
+                for (var i = 0; i < attributes.Count; i++)
+                {
+                    var a = attributes[i];
+
+                    _sb.Append("        if (_code === ").Append(relaxed.AttributeEventCodes[i]).AppendLine(") {");
+                    _sb.Append("            ").Append(Local(a.FieldName))
+                       .Append(" = ExiPrimitives.readStringValue(r, \"").Append(KStr(a.FieldName)).AppendLine("\");");
+                    _sb.Append("            _code = r.readBits(").Append(relaxed.StartBits).AppendLine(");");
+                    _sb.AppendLine("        }");
+                    if (a.Required)
+                        _sb.Append("        if (").Append(Local(a.FieldName))
+                           .Append(" === null) throw ExiError.invalidEventCode(\"missing attribute ")
+                           .Append(KStr(a.XsdName)).AppendLine("\");");
+                }
+
+                _sb.Append("        if (_code !== ").Append(relaxed.ValueEventCode)
+                   .Append(") throw ExiError.invalidEventCode(\"").Append(KStr(f.ElementName)).AppendLine(" fragment\");");
+                _sb.AppendLine("        const _value = ExiPrimitives.readStringValue(r, \"Value\");");
+                _sb.Append("        if (r.readBits(").Append(relaxed.ContentBits).Append(") !== ")
+                   .Append(relaxed.EndEventCode)
+                   .Append(") throw ExiError.invalidEventCode(\"").Append(KStr(f.ElementName)).AppendLine(" fragment\");");
+                _sb.Append("        const result = new ").Append(f.TypeName).Append('(');
+                foreach (var a in attributes)
+                    _sb.Append(Local(a.FieldName)).Append(", ");
+                _sb.AppendLine("_value);");
             }
 
             /// <summary>
@@ -2135,6 +2214,9 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                         _sb.Append(indent).Append("ExiPrimitives.writeSignedInteger(w, ")
                            .Append(ToBig(c.Type, accessor)).AppendLine(");");
                         break;
+                    case ValueEncoding.Integer:
+                        _sb.Append(indent).Append("ExiPrimitives.writeInteger(w, ").Append(accessor).AppendLine(");");
+                        break;
                     case ValueEncoding.Binary:
                         _sb.Append(indent).Append("ExiPrimitives.writeBinary(w, ").Append(accessor).AppendLine(")");
                         break;
@@ -2649,6 +2731,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                 ValueEncoding.StringValue    => $"ExiPrimitives.readStringValue(r, \"{KStr(c.FieldName)}\")",
                 ValueEncoding.UnsignedInt    => FromBig(c.Type, "ExiPrimitives.readUnsignedInteger(r)"),
                 ValueEncoding.SignedInt      => FromBig(c.Type, "ExiPrimitives.readSignedInteger(r)"),
+                ValueEncoding.Integer        => "ExiPrimitives.readInteger(r)",
                 ValueEncoding.Binary         => "ExiPrimitives.readBinary(r)",
                 // The wire value IS the index, so nothing is looked up — exiEnum only checks that
                 // the index is one the type has, which a decoder must do with network input.

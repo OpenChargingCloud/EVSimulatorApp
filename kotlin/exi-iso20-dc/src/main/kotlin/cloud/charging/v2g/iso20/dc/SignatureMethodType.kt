@@ -24,7 +24,7 @@ import cloud.charging.v2g.exi.ExiPrimitives
 
 data class SignatureMethodType(
     val algorithm: String,
-    val hMACOutputLength: Long?,
+    val hMACOutputLength: java.math.BigInteger?,
     val aNY: ByteArray?
 )
 
@@ -39,7 +39,7 @@ internal fun encodeSignatureMethodType(w: BitWriter, msg: SignatureMethodType) {
                 if (msg.hMACOutputLength != null) {
                     w.writeBits(0u, 3)   // HMACOutputLength
                     w.writeBits(0u, 1)   // value-start
-                    ExiPrimitives.writeSignedInteger(w, msg.hMACOutputLength!!.toLong())
+                    ExiPrimitives.writeInteger(w, msg.hMACOutputLength!!)
                     w.writeBits(0u, 1)   // child EE
                     st52 = 1
                 } else if (msg.aNY != null) {
@@ -76,7 +76,7 @@ internal fun encodeSignatureMethodType(w: BitWriter, msg: SignatureMethodType) {
 internal fun decodeSignatureMethodType(r: BitReader): SignatureMethodType {
     r.readBits(1)   // AT(required attribute)
     val _algorithm = ExiPrimitives.readStringValue(r, "Algorithm")
-    var _hMACOutputLength: Long? = null
+    var _hMACOutputLength: java.math.BigInteger? = null
     var _aNY: ByteArray? = null
     var st53 = 0
     var done53 = false
@@ -86,7 +86,7 @@ internal fun decodeSignatureMethodType(r: BitReader): SignatureMethodType {
                 when (r.readBits(3)) {
                     0u -> {
                         r.readBits(1)   // value-start
-                        _hMACOutputLength = ExiPrimitives.readSignedInteger(r).toLong()
+                        _hMACOutputLength = ExiPrimitives.readInteger(r)
                         r.readBits(1)   // child EE
                         st53 = 1
                     }

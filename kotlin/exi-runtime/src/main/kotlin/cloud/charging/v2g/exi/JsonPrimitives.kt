@@ -82,8 +82,8 @@ object JsonPrimitives {
      * Not a number, and this is the one place the format deliberately departs from the obvious
      * encoding. JSON has no integers — only doubles — and the JSON-LD side of this bridge is
      * consumed by JavaScript, where every number above 2^53 is silently rounded. ISO 15118 reaches
-     * past it: `X509SerialNumber` is an `xs:long` and real certificate serials use the full range,
-     * and `TimeAnchor`/`TimeStamp` are `xs:unsignedLong`.
+     * past it: `TimeAnchor` and `TimeStamp` are `xs:unsignedLong`, and `X509SerialNumber` is an
+     * `xs:integer`, for which see [integer].
      *
      * The corruption would be silent, would not reproduce on the JVM, and would appear only on a
      * phone, as a certificate that fails to verify.
@@ -95,6 +95,14 @@ object JsonPrimitives {
     fun uint64(node: JsonValue, property: String, owner: String): ULong =
         stringValue(node, property, owner).toULongOrNull()
             ?: throw JsonLdException("$owner.$property is not an unsigned 64-bit integer.")
+
+    /**
+     * An `xs:integer`, such as the serial number of a certificate. A string for the reason [int64]
+     * gives, and here a double would not even come close.
+     */
+    fun integer(node: JsonValue, property: String, owner: String): java.math.BigInteger =
+        stringValue(node, property, owner).toBigIntegerOrNull()
+            ?: throw JsonLdException("$owner.$property is not an integer.")
 
     fun stringValue(node: JsonValue, property: String, owner: String): String =
         (node as? JsonString)?.value ?: wrong(node, property, owner, "a string")
@@ -123,6 +131,7 @@ object JsonPrimitives {
 
     fun fromInt64(value: Long)   : String = value.toString()
     fun fromUInt64(value: ULong) : String = value.toString()
+    fun fromInteger(value: java.math.BigInteger) : String = value.toString()
 
     fun <T : Enum<T>> enumeration(node: JsonValue, property: String, owner: String,
                                   values: Array<T>): T {

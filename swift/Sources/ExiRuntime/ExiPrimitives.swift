@@ -58,6 +58,36 @@ public enum ExiPrimitives {
         return Int64(mag)
     }
 
+    /// How many 7-bit groups an `xs:integer` is read with at most, which is 512 bits. The largest one
+    /// ISO 15118 transports is the serial number of a certificate, and RFC 5280 gives that 20 octets.
+    /// Without a limit a peer could keep a reader busy for as long as it likes.
+    private static let maxIntegerGroups = 74
+
+    /// An EXI Integer that need not fit into 64 bits — `xs:integer`. The same bits as
+    /// ``writeSignedInteger(_:_:)`` for every value that does.
+    public static func writeInteger(_ w: BitWriter, _ value: ExiInteger) {
+        w.writeBits(value.isNegative ? 1 : 0, 1)
+        let magnitude = value.exiMagnitude
+        guard !magnitude.isEmpty else { w.writeBits(0, 8); return }
+        for (i, digit) in magnitude.enumerated() {
+            w.writeBits(UInt32(digit) | (i < magnitude.count - 1 ? 0x80 : 0), 8)
+        }
+    }
+
+    public static func readInteger(_ r: BitReader) throws -> ExiInteger {
+        let negative = try r.readBits(1) != 0
+        var magnitude = [UInt8]()
+        for _ in 0 ..< maxIntegerGroups {
+            let chunk = try r.readBits(8)
+            magnitude.append(UInt8(chunk & 0x7F))
+            if chunk & 0x80 == 0 {
+                while magnitude.last == 0 { magnitude.removeLast() }
+                return ExiInteger(isNegative: negative, exiMagnitude: magnitude)
+            }
+        }
+        throw ExiError.integerTooLong
+    }
+
     /// EXI string value, "miss" case: `UnsignedInteger(codePointCount + 2)` followed by each
     /// Unicode code point as an `UnsignedInteger`. The +2 leaves codes 0 and 1 for local / global
     /// value-table hits.

@@ -21,6 +21,7 @@ export class ExiError extends Error {
     static bitstreamExhausted()        { return new ExiError("bitstreamExhausted", "the bitstream ended while more bits were required."); }
     static unsignedIntegerOverflow()   { return new ExiError("unsignedIntegerOverflow", "an EXI Unsigned Integer did not terminate within 64 bits of value."); }
     static signedIntegerOutOfRange()   { return new ExiError("signedIntegerOutOfRange", "an EXI Integer's magnitude does not fit a signed 64-bit value."); }
+    static integerTooLong()            { return new ExiError("integerTooLong", "an EXI Integer is longer than 512 bits."); }
     static invalidHeader()             { return new ExiError("invalidHeader", "the stream does not start with the EXI header byte."); }
     static invalidCodePoint(v: bigint) { return new ExiError("invalidCodePoint", `${v} is not a valid Unicode code point.`); }
 

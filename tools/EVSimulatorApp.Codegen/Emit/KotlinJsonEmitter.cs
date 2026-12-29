@@ -369,6 +369,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
         {
             PrimitiveKind.Int64  => $"JsonValue.of(JsonPrimitives.fromInt64({access}))",
             PrimitiveKind.UInt64 => $"JsonValue.of(JsonPrimitives.fromUInt64({access}))",
+            PrimitiveKind.Integer => $"JsonValue.of(JsonPrimitives.fromInteger({access}))",
             PrimitiveKind.Binary => $"JsonValue.of(JsonPrimitives.toHex({access}))",
             _                    => $"JsonValue.of({access})",
         };
@@ -410,6 +411,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                 PrimitiveKind.UInt16 => "uint16",
                 PrimitiveKind.UInt32 => "uint32",
                 PrimitiveKind.UInt64 => "uint64",
+                PrimitiveKind.Integer => "integer",
                 PrimitiveKind.String => "stringValue",
                 PrimitiveKind.Binary => "binary",
                 _ => throw new NotSupportedException($"Kotlin JSON back end: primitive '{kind}'."),
@@ -505,6 +507,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
                 PrimitiveKind.UInt16 => "UShort",
                 PrimitiveKind.UInt32 => "UInt",
                 PrimitiveKind.UInt64 => "ULong",
+                PrimitiveKind.Integer => "java.math.BigInteger",
                 PrimitiveKind.String => "String",
                 PrimitiveKind.Binary => "ByteArray",
                 _ => throw new NotSupportedException($"Kotlin JSON back end: primitive {p.Kind}."),

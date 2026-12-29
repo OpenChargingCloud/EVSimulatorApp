@@ -106,23 +106,23 @@ export const JsonPrimitives = {
     },
 
     /**
-     * A 64-bit integer, written and read as a **JSON string**.
+     * An integer of 64 bits or more, written and read as a **JSON string**.
      *
      * Not a number, and this is the one place the format deliberately departs from the obvious
      * encoding — **written for this language above all**. JSON has no integers, only doubles, and
-     * everything above 2^53 is silently rounded here. ISO 15118 reaches past it: `X509SerialNumber`
-     * is an `xs:long` and real certificate serials use the full range, and `TimeAnchor`/`TimeStamp`
-     * are `xs:unsignedLong`.
+     * everything above 2^53 is silently rounded here. ISO 15118 reaches past it: `TimeAnchor` and
+     * `TimeStamp` are `xs:unsignedLong`, and `X509SerialNumber` is an `xs:integer`, whose real
+     * values have up to 160 bits.
      *
      * The other three back ends carry the same rule and would round-trip either way. This is the one
      * that would not.
      */
     big(node: JsonValue, property: string, owner: string): bigint {
-        if (typeof node !== "string") throw wrong(node, property, owner, "a 64-bit integer as a string");
+        if (typeof node !== "string") throw wrong(node, property, owner, "an integer as a string");
         try {
             return BigInt(node);
         } catch {
-            throw new JsonLdError(`${owner}.${property} is not a 64-bit integer.`);
+            throw new JsonLdError(`${owner}.${property} is not an integer.`);
         }
     },
 

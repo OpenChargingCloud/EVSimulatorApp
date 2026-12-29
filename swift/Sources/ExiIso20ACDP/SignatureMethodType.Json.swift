@@ -26,7 +26,7 @@ internal func toJSONSignatureMethodType(_ value: SignatureMethodType) throws -> 
 
     json["algorithm"] = JsonValue.of(value.algorithm)
     if let v = value.hMACOutputLength {
-        json["hmacOutputLength"] = JsonValue.of(JsonPrimitives.fromInt64(v))
+        json["hmacOutputLength"] = JsonValue.of(JsonPrimitives.fromInteger(v))
     }
 
     if let v = value.aNY {
@@ -40,7 +40,7 @@ internal func parseJSONSignatureMethodType(_ json: JsonObject) throws -> Signatu
 
     return SignatureMethodType(
         algorithm: try JsonPrimitives.stringValue(try JsonPrimitives.required(json, "algorithm", "SignatureMethodType"), "algorithm", "SignatureMethodType"),
-        hMACOutputLength: try JsonPrimitives.optional(json, "hmacOutputLength").map { try JsonPrimitives.int64($0, "hmacOutputLength", "SignatureMethodType") },
+        hMACOutputLength: try JsonPrimitives.optional(json, "hmacOutputLength").map { try JsonPrimitives.integer($0, "hmacOutputLength", "SignatureMethodType") },
         aNY: try JsonPrimitives.optional(json, "any").map { try JsonPrimitives.binary($0, "any", "SignatureMethodType") }
     )
 }

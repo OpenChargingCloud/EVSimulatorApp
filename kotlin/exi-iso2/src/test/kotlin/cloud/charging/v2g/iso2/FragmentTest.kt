@@ -3,7 +3,9 @@ package cloud.charging.v2g.iso2
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.File
+import java.security.MessageDigest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -72,5 +74,26 @@ class FragmentTest {
 
         println("ISO 15118-2 fragment vectors: ${vectors.size - failures.size}/${vectors.size} round-trip byte-exact")
         assertTrue(failures.isEmpty(), "fragment round-trip mismatches:\n" + failures.joinToString("\n"))
+    }
+
+    /**
+     * `eMAID` is declared with two types in ISO 15118-2, so its fragment has another grammar than its type.
+     * libcbv2g does not know that, and neither did this port until 2026-12-29: what it digested was
+     * something else than what the contract was signed over. The digests are out of signatures of
+     * Hubject's provisioning service, as the examples of its Open Plug&Charge Protocol 1.0.0 have them.
+     */
+    @Test
+    fun `an eMAID is digested the way a provisioning service does it`() {
+
+        for ((emaid, digest) in listOf(
+                "EMP99CQATEST001" to "00638ebb0eb4ec11d1fcc68aa70000b28cd703311e25ba40921645718f9039dd",
+                "EMP99CQAPAB004"  to "516c9d1eb395c6d06101a21b8566804529aefefad96f5cf6ec8fe8be4226bd09")) {
+
+            val fragment = Iso15118_2Codec.encodeFragment_eMAID(EMAIDType("ID4", emaid))
+
+            assertEquals(digest, MessageDigest.getInstance("SHA-256").digest(fragment)
+                                     .joinToString("") { "%02x".format(it) }, emaid)
+            assertEquals(EMAIDType("ID4", emaid), Iso15118_2Codec.decodeFragment_eMAID(fragment))
+        }
     }
 }

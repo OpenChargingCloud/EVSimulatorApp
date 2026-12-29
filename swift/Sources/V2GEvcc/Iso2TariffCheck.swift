@@ -66,9 +66,11 @@ public enum Iso2TariffCheck {
             digestOk = V2GSignature.verifyReference(reference, fragment: fragment) && digestOk
         }
 
-        // (2) the ECDSA signature over the SignedInfo — ISO's grammar first, then Josev's. Reporting
-        //     which one matched is the point: "it verified" and "it verified the way the standard says"
-        //     are different facts, and only one of them is a conformance statement.
+        // (2) the ECDSA signature over the SignedInfo — as encoded with the grammar of the message set,
+        //     then with the schema of XMLDSig alone. The second is the form of the standard ([V2G2-1020]),
+        //     the first what our own station had until 2026-12-28. Which one matched is reported, because
+        //     "it verified" and "it verified the way the standard says" are different facts, and only one
+        //     of them is a conformance statement.
         guard let key = verifyKey else {
             return Iso2TariffSignatureVerdict(signaturePresent: true, digestOk: digestOk,
                                               signatureOk: false, signatureGrammar: "none")

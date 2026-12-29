@@ -15,6 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
+import cloud.charging.v2g.certificates.V2GCertificate
 import cloud.charging.v2g.iso2.CertificateInstallationResType
 import cloud.charging.v2g.iso2.Iso15118_2Codec
 import cloud.charging.v2g.iso2.V2G_Message
@@ -36,11 +37,14 @@ import cloud.charging.v2g.iso20.common.CommonMessagesCodec
  * key it never saw transmitted: the station ran an ECDH, a KDF and a cipher, and the car has to arrive at
  * the same 32 (or 66) bytes independently. Nothing is echoed, acknowledged, or checked by the peer.
  * `recoveredKeyD` in the corpus is the only place in this repository where that property can be stated at
- * all. A KDF that put the counter on the wrong side of Z passes every other test here.
+ * all. A KDF that put the counter on the wrong side of Z passes every other test here, and this one did
+ * too until 2026-12-28, because the corpus had the same KDF. What a corpus of our own cannot say is that
+ * all of us are right.
  */
 class ContractProvisioningTest {
 
-    private class Case(val name: String, val frame: ByteArray, val receiverKeyD: ByteArray, val expected: JsonObject)
+    private class Case(val name: String, val frame: ByteArray, val receiverKeyD: ByteArray, val pcid: String,
+                       val expected: JsonObject)
 
     private fun hex(s: String): ByteArray =
         ByteArray(s.length / 2) { ((s[it * 2].digitToInt(16) shl 4) or s[it * 2 + 1].digitToInt(16)).toByte() }
@@ -60,13 +64,13 @@ class ContractProvisioningTest {
         return hexString(d)
     }
 
-    private fun corpus(set: String, name: String = "Contract.provisioning"): List<Case> {
+    private fun corpus(set: String): List<Case> {
 
         var dir = File(".").absoluteFile
         while (!File(dir, "EVSimulatorApp.slnx").isFile)
             dir = dir.parentFile ?: error("repository root not found")
 
-        val file = File(dir, "vectors/$name.vectors.json")
+        val file = File(dir, "vectors/Contract.provisioning.vectors.json")
         require(file.isFile) { "contract-provisioning corpus not found at $file" }
 
         return JsonParser.parseString(file.readText()).asJsonObject
@@ -75,6 +79,7 @@ class ContractProvisioningTest {
                 Case(name         = c.get("name").asString,
                      frame        = hex(c.get("frame").asString),
                      receiverKeyD = hex(c.get("receiverKeyD").asString),
+                     pcid         = c.get("pcid")?.asString ?: "",   // -20 only
                      expected     = c.getAsJsonObject("expected"))
             }
     }
@@ -208,34 +213,10 @@ class ContractProvisioningTest {
     }
 
     /**
-     * The same answers, signed the way ISO 15118-20 has it: over the `SignedInfo` as the schema of XMLDSig
-     * alone encodes it. The cases above have the older form, and both have to pass.
-     */
-    @Test
-    fun `a -20 contract signed in the form of the standard reaches the same verdict`() {
-
-        val cases = corpus("iso20", "Standalone.signature")
-
-        for (c in cases) {
-
-            val res = CommonMessagesCodec.decodeAny(c.frame) as CertificateInstallationRes
-
-            assertEquals(Iso20ContractVerdict(signaturePresent = c.expected.get("signaturePresent").asBoolean,
-                                              references       = c.expected.get("references").asInt,
-                                              digestOk         = c.expected.get("digestOk").asBoolean,
-                                              signatureOk      = c.expected.get("signatureOk").asBoolean),
-                         Iso20ContractCheck.evaluate(res, res.header.signature),
-                         c.name)
-        }
-
-        assertEquals(setOf("install-standalone", "install-standalone-digest-tampered", "install-standalone-wrong-key"),
-                     cases.map { it.name }.toSet())
-    }
-
-    /**
      * The -20 half of the load-bearing check — and the one place the two protocols differ in outcome
      * rather than in bytes: a wrong receiver here is refused by GCM's tag, where -2's CBC handed over
-     * nonsense.
+     * nonsense. The same tag refuses a key for another PCID or another certificate, and the corpus has the
+     * forms both can take.
      */
     @Test
     fun `the unwrapped -20 key is the one the C sharp side unwrapped`() {
@@ -247,7 +228,8 @@ class ContractProvisioningTest {
 
             val recovered = try {
                 ContractProvisioning20.recoverContractKey(
-                    p521(c.receiverKeyD), data.dHPublicKey, assertNotNull(data.sECP521_EncryptedPrivateKey))
+                    p521(c.receiverKeyD), data.dHPublicKey, assertNotNull(data.sECP521_EncryptedPrivateKey),
+                    c.pcid, V2GCertificate(data.contractCertificateChain.certificate))
             } catch (_: java.security.GeneralSecurityException) {
                 null
             }
@@ -263,29 +245,50 @@ class ContractProvisioningTest {
     @Test
     fun `a wrong -20 receiver is refused by the tag rather than yielding nonsense`() {
 
-        val c = corpus("iso20").first { it.name == "install-wrong-receiver" }
-        val res = CommonMessagesCodec.decodeAny(c.frame) as CertificateInstallationRes
+        for (name in listOf("install-wrong-receiver", "install-other-pcid", "install-other-key-identifier")) {
 
-        assertFailsWith<javax.crypto.AEADBadTagException> {
-            ContractProvisioning20.recoverContractKey(
-                p521(c.receiverKeyD), res.signedInstallationData.dHPublicKey,
-                assertNotNull(res.signedInstallationData.sECP521_EncryptedPrivateKey))
+            val c = corpus("iso20").first { it.name == name }
+            val data = (CommonMessagesCodec.decodeAny(c.frame) as CertificateInstallationRes).signedInstallationData
+
+            assertFailsWith<javax.crypto.AEADBadTagException>(name) {
+                ContractProvisioning20.recoverContractKey(
+                    p521(c.receiverKeyD), data.dHPublicKey, assertNotNull(data.sECP521_EncryptedPrivateKey),
+                    c.pcid, V2GCertificate(data.contractCertificateChain.certificate))
+            }
         }
+    }
+
+    /** What the tag covers, written out: the PCID as letters and digits only, then eight octets in hex. */
+    @Test
+    fun `the additional data is the PCID and the subject key identifier`() {
+
+        val c = corpus("iso20").first { it.name == "install-no-key-identifier" }
+        val certificate = V2GCertificate((CommonMessagesCodec.decodeAny(c.frame) as CertificateInstallationRes)
+                                             .signedInstallationData.contractCertificateChain.certificate)
+
+        val text = ContractProvisioning20.additionalData("van-ahe1m-000000-001", certificate)
+                       .toString(Charsets.US_ASCII)
+
+        assertTrue(Regex("VANAHE1M0000000014[0-9A-F]{15}").matches(text), text)
     }
 
     @Test
     fun `a -20 field of the wrong width is refused before anything is decrypted`() {
 
+        val certificate = V2GCertificate((CommonMessagesCodec.decodeAny(corpus("iso20").first().frame)
+                                              as CertificateInstallationRes)
+                                             .signedInstallationData.contractCertificateChain.certificate)
+
         val oemKey = p521(hex("013b7e5c418fa2c6d095b74e128fa03d76c5b192e8437ca605d29b4718fe30c6a95d472b" +
                               "8103fae62d59b0748125fac396d0b7e5c41d4f2a3c95b8e70612fa4c8d31"))
 
         assertFailsWith<ContractProvisioningException> {
-            ContractProvisioning20.recoverContractKey(oemKey, ByteArray(132), ByteArray(94))
+            ContractProvisioning20.recoverContractKey(oemKey, ByteArray(132), ByteArray(94), "PCID", certificate)
         }
 
         val point = ByteArray(133).also { it[0] = 0x04 }
         assertFailsWith<ContractProvisioningException> {
-            ContractProvisioning20.recoverContractKey(oemKey, point, ByteArray(93))
+            ContractProvisioning20.recoverContractKey(oemKey, point, ByteArray(93), "PCID", certificate)
         }
     }
 
@@ -294,14 +297,17 @@ class ContractProvisioningTest {
     fun `the corpus still carries its negatives`() {
 
         val iso2 = corpus("iso2").map { it.name }.toSet()
-        for (required in listOf("install-signed", "install-standalone", "install-unsigned",
+        for (required in listOf("install-signed", "install-older-grammar", "install-unsigned",
                                 "install-digest-tampered", "install-three-references",
                                 "install-wrong-key", "install-wrong-receiver", "update-signed"))
             assertTrue(required in iso2, "the -2 $required case is gone")
 
         val iso20 = corpus("iso20").map { it.name }.toSet()
         for (required in listOf("install-signed", "install-unsigned", "install-digest-tampered",
-                                "install-wrong-uri", "install-wrong-key", "install-wrong-receiver"))
+                                "install-wrong-uri", "install-wrong-key", "install-wrong-receiver",
+                                "install-older-grammar", "install-older-grammar-wrong-key",
+                                "install-other-pcid", "install-separated-pcid", "install-long-key-identifier",
+                                "install-no-key-identifier", "install-other-key-identifier"))
             assertTrue(required in iso20, "the -20 $required case is gone")
     }
 }

@@ -25,7 +25,7 @@ internal func toJSONX509IssuerSerialType(_ value: X509IssuerSerialType) throws -
     json["@type"] = JsonValue.of("X509IssuerSerialType")
 
     json["x509IssuerName"] = JsonValue.of(value.x509IssuerName)
-    json["x509SerialNumber"] = JsonValue.of(JsonPrimitives.fromInt64(value.x509SerialNumber))
+    json["x509SerialNumber"] = JsonValue.of(JsonPrimitives.fromInteger(value.x509SerialNumber))
     return json
 }
 
@@ -33,7 +33,7 @@ internal func parseJSONX509IssuerSerialType(_ json: JsonObject) throws -> X509Is
 
     return X509IssuerSerialType(
         x509IssuerName: try JsonPrimitives.stringValue(try JsonPrimitives.required(json, "x509IssuerName", "X509IssuerSerialType"), "x509IssuerName", "X509IssuerSerialType"),
-        x509SerialNumber: try JsonPrimitives.int64(try JsonPrimitives.required(json, "x509SerialNumber", "X509IssuerSerialType"), "x509SerialNumber", "X509IssuerSerialType")
+        x509SerialNumber: try JsonPrimitives.integer(try JsonPrimitives.required(json, "x509SerialNumber", "X509IssuerSerialType"), "x509SerialNumber", "X509IssuerSerialType")
     )
 }
 
