@@ -268,7 +268,8 @@ frame-header bug, caught before the EXI body is even reached. Worth knowing how 
 is seven bits apart on the wire.
 
 And -20 puts a **timestamp in every message header**, which is why `SessionContext` takes a clock
-instead of reading one: move it by a single second and not one frame matches. That is also why the
+instead of reading one: move it by a single microsecond and not one frame matches. The stamp counts in
+microseconds and rises with every message, so build exactly one header per message. That is also why the
 corpus pins `FixedSessionId` and `FixedGenChallenge` on the C# recording side — see `SessionTrace.cs`.
 
 ### Plug & Charge, and the one check that is not obvious

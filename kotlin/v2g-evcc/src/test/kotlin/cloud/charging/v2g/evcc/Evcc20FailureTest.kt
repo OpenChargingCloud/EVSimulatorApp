@@ -40,10 +40,10 @@ class Evcc20FailureTest {
 
     private fun evcc(): Evcc20Dc =
         Evcc20Dc(V2GTPStream(ByteArrayInputStream(ByteArray(0)), ByteArrayOutputStream()),
-                 clock = { 1_767_225_600uL }, pollDelay = { })
+                 clock = { 1_767_225_600_000_000uL }, pollDelay = { })
 
     private fun cableCheck(code: cloud.charging.v2g.iso20.dc.ResponseCode) =
-        DC_CableCheckRes(cloud.charging.v2g.iso20.dc.MessageHeaderType(ByteArray(8), 1_767_225_600uL, null),
+        DC_CableCheckRes(cloud.charging.v2g.iso20.dc.MessageHeaderType(ByteArray(8), 1_767_225_600_000_000uL, null),
                          code, Processing.Finished)
 
 
@@ -95,7 +95,7 @@ class Evcc20FailureTest {
     // ── AuthorizationRes, where a WARNING does end it ───────────────────────────────────────────
 
     private val sessionId = ByteArray(8) { 0x22 }
-    private fun header() = MessageHeaderType(sessionId, 1_767_225_600u, null)
+    private fun header() = MessageHeaderType(sessionId, 1_767_225_600_000_000u, null)
     private fun res(msg: Any): ByteArray =
         ScriptedStation.framed(MessageSet.Iso20CommonMessages, CommonMessagesCodec.encodeAny(msg))
 
@@ -121,7 +121,7 @@ class Evcc20FailureTest {
         SapHandshake.runEvccSide(station.stream, ProtocolVariant.Iso15118_20, PowerMode.Dc)
 
         val thrown = assertFailsWith<SessionAborted> {
-            Evcc20Dc(station.stream, { 1_767_225_600uL }, pollDelay = { })
+            Evcc20Dc(station.stream, { 1_767_225_600_000_000uL }, pollDelay = { })
                 .apply { pnc = PncMaterial.options }.run()
         }
         assertContains(thrown.message!!, "AuthorizationRes")
@@ -151,7 +151,7 @@ class Evcc20FailureTest {
         val station = pncStation(ResponseCode.WARNING_CertificateValidationError)
         SapHandshake.runEvccSide(station.stream, ProtocolVariant.Iso15118_20, PowerMode.Dc)
         assertFailsWith<SessionAborted> {
-            Evcc20Dc(station.stream, { 1_767_225_600uL }, pollDelay = { })
+            Evcc20Dc(station.stream, { 1_767_225_600_000_000uL }, pollDelay = { })
                 .apply { pnc = PncMaterial.options }.run()
         }
 

@@ -13,10 +13,10 @@ final class Evcc20CertificateInstallationTests: XCTestCase {
     private let sessionId = [UInt8](repeating: 0x22, count: 8)
 
     /// Moves with every header the car writes.
-    private var now: UInt64 = 1_767_225_600
+    private var now: UInt64 = 1_767_225_600_000_000
 
     private func header() -> MessageHeaderType {
-        MessageHeaderType(sessionID: sessionId, timeStamp: 1_767_225_600)
+        MessageHeaderType(sessionID: sessionId, timeStamp: 1_767_225_600_000_000)
     }
 
     private func sessionSetup() -> [UInt8] {

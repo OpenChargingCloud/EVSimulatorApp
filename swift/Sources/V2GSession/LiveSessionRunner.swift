@@ -37,7 +37,7 @@ public struct LiveSessionRunner: SessionRunner {
     private let connect:          (SessionConfig) throws -> V2GConnection
     private let pnc:              PncEvccOptions?
     private let monotonicMillis:  () -> Int
-    private let wallClockSeconds: () -> UInt64
+    private let wallClockMicroseconds: () -> UInt64
     private let pollDelay:        (UInt64) -> Void
     private let sessionName:      (SessionConfig) -> String
 
@@ -46,7 +46,7 @@ public struct LiveSessionRunner: SessionRunner {
     ///   - pnc: contract credentials, for `authorization = "pnc"`. Supplied rather than loaded here,
     ///     because a private key's home is the platform keystore (§3.4) and this type has no business
     ///     knowing which one. A `pnc` configuration with none is refused before the socket opens.
-    ///   - wallClockSeconds: seconds since the epoch, for the header ISO 15118-20 stamps on every
+    ///   - wallClockMicroseconds: microseconds since the epoch, for the header ISO 15118-20 stamps on every
     ///     message. Separate from `monotonicMillis` because they answer different questions: this one
     ///     has to match what the station believes the time is, and that one must never step backwards.
     ///   - sessionName: the label the stream opens with. A packaging decision, like where a trace lives.
@@ -55,7 +55,7 @@ public struct LiveSessionRunner: SessionRunner {
                 monotonicMillis: @escaping () -> Int = {
                     Int(DispatchTime.now().uptimeNanoseconds / 1_000_000)
                 },
-                wallClockSeconds: @escaping () -> UInt64 = { UInt64(Date().timeIntervalSince1970) },
+                wallClockMicroseconds: @escaping () -> UInt64 = { UInt64(Date().timeIntervalSince1970 * 1_000_000) },
                 pollDelay: @escaping (UInt64) -> Void = { Thread.sleep(forTimeInterval: Double($0) / 1000) },
                 sessionName: @escaping (SessionConfig) -> String = {
                     "\($0.protocol)-\($0.mode)-\($0.authorization)"
@@ -63,7 +63,7 @@ public struct LiveSessionRunner: SessionRunner {
         self.connect          = connect
         self.pnc              = pnc
         self.monotonicMillis  = monotonicMillis
-        self.wallClockSeconds = wallClockSeconds
+        self.wallClockMicroseconds = wallClockMicroseconds
         self.pollDelay        = pollDelay
         self.sessionName      = sessionName
     }
@@ -128,8 +128,8 @@ public struct LiveSessionRunner: SessionRunner {
 
                 case .iso15118_20:
                     let evcc = mode == .dc
-                        ? Evcc20Dc(stream, clock: wallClockSeconds, pollDelay: pollDelay)
-                        : Evcc20Ac(stream, clock: wallClockSeconds, pollDelay: pollDelay)
+                        ? Evcc20Dc(stream, clock: wallClockMicroseconds, pollDelay: pollDelay)
+                        : Evcc20Ac(stream, clock: wallClockMicroseconds, pollDelay: pollDelay)
                     try evcc.run()
                 }
             }

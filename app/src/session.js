@@ -713,7 +713,7 @@ export function meterReadingFor(event) {
     // would explain.
     const protocol = String(event.payloadType) === "0x8001" ? 2 : 20;
 
-    // Wh and seconds arrive as strings — both are unsignedLong/long in the schema, and JSON numbers
+    // Wh and times arrive as strings — both are unsignedLong/long in the schema, and JSON numbers
     // would quietly lose the top bits. They are also what gets signed, so parsing them wrong is the
     // one mistake that would produce a confident wrong answer.
     const readingWh = bigintOrNull(protocol === 2 ? info.meterReading : info.chargedEnergyReadingWh);
@@ -738,14 +738,27 @@ export function meterReadingFor(event) {
         facts.push({ label: "Discharged", value: `${dischargedWh} Wh` });
 
     if (timestamp !== null)
-        facts.push({ label: "Taken at", value: `${new Date(Number(timestamp) * 1000).toISOString()} `
-                                             + `(TMeter ${timestamp})` });
+        facts.push({ label: "Taken at", value: takenAt(protocol, timestamp) });
     if (info.meterStatus !== undefined && info.meterStatus !== null)
         facts.push({ label: "Meter status", value: String(info.meterStatus) });
 
     facts.push({ label: "Meter signature", value: signature ?? "— (this station's meter does not sign)" });
 
     return { present: true, protocol, meterId: info.meterID, readingWh, dischargedWh, timestamp, signature, facts };
+}
+
+
+/**
+ * When the reading was taken. -2's `TMeter` is in seconds, -20's `MeterTimestamp` in microseconds; some
+ * -20 stations send seconds there as well, and no present time in microseconds has fewer than 15 digits.
+ *
+ * @param {2 | 20} protocol @param {bigint} timestamp @returns {string}
+ */
+function takenAt(protocol, timestamp) {
+    const millis = protocol === 20 && timestamp >= 100_000_000_000n ? timestamp / 1000n : timestamp * 1000n;
+    const at     = new Date(Number(millis));
+    const text   = Number.isNaN(at.getTime()) ? "not a time" : at.toISOString();
+    return `${text} (${protocol === 2 ? "TMeter" : "MeterTimestamp"} ${timestamp})`;
 }
 
 

@@ -256,7 +256,9 @@ open class Evcc20Base {
         }
         let reply = try CommonMessagesCodec.decodeAny(Array(frame[MeteringConfirmation.v2gtpHeaderSize...]))
         try refuseOnFailure(reply)
-        if let seccTime = Self.timeStamp(of: reply) { seccTimeStamp = seccTime }
+        if let stamp = Self.timeStamp(of: reply) {
+            seccTimeStamp = SeccTime.microseconds(stamp, ownMicroseconds: sessionCtx.now())
+        }
         exchanges += 1
         return reply
     }
@@ -778,7 +780,9 @@ open class Evcc20Base {
         try stream.writeFrame(expectedSet, payload)
         let reply = try stream.readFrame()
         try refuseOnFailure(reply.message)
-        if let seccTime = Self.timeStamp(of: reply.message) { seccTimeStamp = seccTime }
+        if let stamp = Self.timeStamp(of: reply.message) {
+            seccTimeStamp = SeccTime.microseconds(stamp, ownMicroseconds: sessionCtx.now())
+        }
         exchanges += 1
         return reply
     }
@@ -934,7 +938,9 @@ open class Evcc20Base {
     /// the rules, and for why the anchor used to be 1970.
     private func buildEvPowerProfile(_ scheduleRes: ScheduleExchangeRes) -> EVPowerProfileType {
 
-        let now         = seccTimeStamp ?? sessionCtx.toCommonHeader().timeStamp
+        // Whole seconds, because the entries count in seconds: a profile that starts between two of them
+        // would run on past the end of the offered slot ([V2G20-1559]).
+        let now         = (seccTimeStamp ?? sessionCtx.now()) / SeccTime.microsecondsPerSecond
         let discharging = preferDynamicControlMode || !bidirectionalService
                               ? nil
                               : scheduleRes.scheduled_SEResControlMode?.scheduleTuple.first?.dischargingSchedule
@@ -953,8 +959,8 @@ open class Evcc20Base {
                                          dynamic: preferDynamicControlMode, dischargeW: scheduledDischargeW)
     }
 
-    /// SECC time as the station last stated it: the `TimeStamp` of its latest response, in seconds; nil
-    /// until the first. `[V2G20-1536]` makes the station's header the reference for SECC time, and taking
+    /// SECC time as the station last stated it: the `TimeStamp` of its latest response, in
+    /// microseconds, also from a station that stamps seconds (``SeccTime``); nil until the first. `[V2G20-1536]` makes the station's header the reference for SECC time, and taking
     /// it from the response rather than our clock keeps a replayed session a pure function of the
     /// responses.
     public private(set) var seccTimeStamp: UInt64?

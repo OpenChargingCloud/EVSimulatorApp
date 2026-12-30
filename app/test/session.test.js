@@ -585,6 +585,8 @@ test("the station's signed reading verifies against the meter key the session br
         const view = meterReadingFor(event);
         assert.equal(view.meterId, "VAN*M*4711");
         assert.equal(view.signature?.length, 128, "64 bytes of raw r‖s, as hex");
+        assert.match(view.facts.find(fact => fact.label === "Taken at")?.value ?? "",
+                     /^2026-01-01T00:00:00\.000Z \(TMeter 1767225600\)$/);
         // The reading climbs through the session: a register counting what the loop delivered, not
         // a constant. A meter that never advanced would sign perfectly and still be broken.
         assert.ok(view.readingWh > climbing, `seq ${event.seq}: the reading did not advance`);
@@ -758,6 +760,9 @@ test("the -20 station's signed reading is read and checked too, not quietly skip
 
     for (const event of readings) {
         assert.equal(meterReadingFor(event).protocol, 20);
+        // -20 counts in microseconds: read as -2's seconds, this moment is not a date any more.
+        const takenAt = meterReadingFor(event).facts.find(fact => fact.label === "Taken at")?.value;
+        assert.match(takenAt ?? "", /^2026-01-01T00:00:00\.\d{3}Z \(MeterTimestamp \d{16}\)$/);
         const check = await meterCheckFor(event, events);
         assert.equal(check.verdict, "signed-by-meter", `seq ${event.seq}: ${check.explanation}`);
     }

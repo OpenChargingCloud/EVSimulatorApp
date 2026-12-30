@@ -29,7 +29,7 @@ import Foundation
 /// meterIdLength         1 byte
 /// meterId               n bytes  UTF-8
 /// reading               8 bytes  big-endian, Wh
-/// timestamp             8 bytes  big-endian, unix seconds; 0 when absent
+/// timestamp             8 bytes  big-endian, the field's value (-2 seconds, -20 microseconds); 0 when absent
 /// ```
 ///
 /// The domain separator stops a signature over the same numbers elsewhere being replayed in as a

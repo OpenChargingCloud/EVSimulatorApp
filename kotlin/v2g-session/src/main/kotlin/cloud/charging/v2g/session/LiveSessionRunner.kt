@@ -63,11 +63,11 @@ class LiveSessionRunner(
     private val monotonicMillis: () -> Long = { System.nanoTime() / 1_000_000 },
 
     /**
-     * Wall-clock seconds since the epoch, for the message headers ISO 15118-20 stamps on every
+     * Wall-clock microseconds since the epoch, for the message headers ISO 15118-20 stamps on every
      * message. Separate from [monotonicMillis] because they answer different questions: this one has
      * to match what the station believes the time is, and that one must never step backwards.
      */
-    private val wallClockSeconds: () -> ULong = { System.currentTimeMillis().toULong() / 1000u },
+    private val wallClockMicroseconds: () -> ULong = { System.currentTimeMillis().toULong() * 1000u },
 
     private val pollDelay: (Long) -> Unit = { Thread.sleep(it) },
 
@@ -120,8 +120,8 @@ class LiveSessionRunner(
                         Evcc2(stream, mode, pollDelay).also { it.pnc = pnc }.run()
 
                     ProtocolVariant.Iso15118_20 ->
-                        (if (mode == PowerMode.Dc) Evcc20Dc(stream, wallClockSeconds, pollDelay)
-                         else                      Evcc20Ac(stream, wallClockSeconds, pollDelay)).run()
+                        (if (mode == PowerMode.Dc) Evcc20Dc(stream, wallClockMicroseconds, pollDelay)
+                         else                      Evcc20Ac(stream, wallClockMicroseconds, pollDelay)).run()
                 }
             }
 

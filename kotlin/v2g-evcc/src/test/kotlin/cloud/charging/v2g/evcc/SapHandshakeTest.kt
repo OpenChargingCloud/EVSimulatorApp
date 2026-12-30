@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
  */
 class SapHandshakeTest {
 
-    private val recordedAt = { 1_767_225_600uL }
+    private val recordedAt = { 1_767_225_600_000_000uL }
 
     private fun both(mode: PowerMode) = listOf(
         SapOffer(ProtocolVariant.Iso15118_20, mode),

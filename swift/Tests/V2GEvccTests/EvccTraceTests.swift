@@ -25,7 +25,7 @@ final class EvccTraceTests: XCTestCase {
     /// The instant the corpus was recorded. -20 puts a timestamp in **every** message header, so
     /// without pinning the clock to the recording's own value not one -20 frame would match. That is
     /// not a quirk of the test: it is why ``SessionContext`` takes a clock instead of reading one.
-    private let recordedAt: () -> UInt64 = { 1_767_225_600 }
+    private let recordedAt: () -> UInt64 = { 1_767_225_600_000_000 }
 
     // ── ISO 15118-2 ───────────────────────────────────────────────────────
 
