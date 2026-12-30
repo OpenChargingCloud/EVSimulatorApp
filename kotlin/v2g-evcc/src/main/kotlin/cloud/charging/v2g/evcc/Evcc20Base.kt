@@ -237,6 +237,15 @@ abstract class Evcc20Base(
     var installedContractSignatureOk: Boolean = false
         private set
 
+    /** What the station's last CertificateInstallationRes said, or null when the exchange never ran. A
+     *  `WARNING_*` means it had no contract for this car, and everything called `installed…` stays empty. */
+    var certInstallResponseCode: ResponseCode? = null
+        private set
+
+    /** How many requests it took: more than one when the station had to wait for its backend. */
+    var certInstallRequests: Int = 0
+        private set
+
     /** How this session authorized: `"eim"`, or `"pnc-signed"`. */
     /**
      * The vehicle's own energy counter — what this EV thinks it took, kept independently of what the
@@ -308,6 +317,12 @@ abstract class Evcc20Base(
      * `SignedInstallationData` as a unit, and its AES-GCM tag refuses a wrong key outright. That tag also
      * covers for whom the key is and what it belongs to, which is why the unwrap needs the car's PCID and
      * the certificate the key came with. See [Iso20ContractCheck] and [ContractProvisioning20].
+     *
+     * The station gets the contract from a backend and answers `Ongoing` until that has delivered; the car
+     * repeats the same signed body meanwhile ([V2G20-1578]) under a header whose TimeStamp moves on. What
+     * an `Ongoing` answer carries besides is filler. A `WARNING_*` means no contract, and nothing else in
+     * the answer counts ([V2G20-1580]): the car goes on to authorize with what it has. It asks for one
+     * contract, so remaining chains do not bring it back ([V2G20-2571]).
      */
     private fun runCertificateInstallation(oem: CertInstallEvccOptions) {
 
@@ -319,13 +334,25 @@ abstract class Evcc20Base(
             "id1", CommonMessagesCodec.encodeFragment_OEMProvisioningCertificateChain(chain),
             oem.oemSignKey, oem.suite)
 
-        val res = exchange<CertificateInstallationRes>(MessageSet.Iso20CommonMessages,
-            CommonMessagesCodec.encode(CertificateInstallationReq(
-                sessionCtx.toCommonHeader().copy(signature = signature),
-                chain,
-                ListOfRootCertificateIDsType(listOf(X509IssuerSerialType("CN=V2GRootCA (dev)", BigInteger.ONE))),
-                maximumContractCertificateChains = 1u,
-                prioritizedEMAIDs = null)))
+        val guard = OngoingGuard("CertificateInstallation", ongoingTimeoutMillis)
+        var res: CertificateInstallationRes
+        while (true) {
+            certInstallRequests++
+            res = exchange<CertificateInstallationRes>(MessageSet.Iso20CommonMessages,
+                CommonMessagesCodec.encode(CertificateInstallationReq(
+                    sessionCtx.toCommonHeader().copy(signature = signature),
+                    chain,
+                    ListOfRootCertificateIDsType(listOf(X509IssuerSerialType("CN=V2GRootCA (dev)", BigInteger.ONE))),
+                    maximumContractCertificateChains = 1u,
+                    prioritizedEMAIDs = null)))
+            certInstallResponseCode = res.responseCode
+            if (res.eVSEProcessing == Processing.Finished) break
+            guard.tick()
+            pollDelay(POLL_INTERVAL_MS)
+        }
+
+        // FAILED_* has already ended the session.
+        if (res.responseCode.ordinal >= ResponseCode.WARNING_AuthorizationSelectionInvalid.ordinal) return
 
         val verdict = Iso20ContractCheck.evaluate(res, res.header.signature)
         installedContractVerdict     = verdict

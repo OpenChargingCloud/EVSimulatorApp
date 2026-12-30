@@ -344,6 +344,13 @@ open class Evcc20Base {
     /// Whether that response's CPS signature held — both halves of ``installedContractVerdict``.
     public private(set) var installedContractSignatureOk = false
 
+    /// What the station's last CertificateInstallationRes said, or nil when the exchange never ran. A
+    /// `WARNING_*` means it had no contract for this car, and everything called `installed…` stays empty.
+    public private(set) var certInstallResponseCode: ExiIso20Common.ResponseCode?
+
+    /// How many requests it took: more than one when the station had to wait for its backend.
+    public private(set) var certInstallRequests = 0
+
     /// How this session authorized: `"eim"`, or `"pnc-signed"`.
     public private(set) var authorizationMode = "eim"
 
@@ -679,17 +686,29 @@ open class Evcc20Base {
             "id1", CommonMessagesCodec.encodeFragment_OEMProvisioningCertificateChain(chain),
             oem.oemSignKey, oem.suite)
 
-        var header = sessionCtx.toCommonHeader()
-        header.signature = signature
+        let ongoing = OngoingGuard("CertificateInstallation", limitMillis: ongoingTimeoutMillis)
+        var res: CertificateInstallationRes
+        while true {
+            var header = sessionCtx.toCommonHeader()
+            header.signature = signature
 
-        let res: CertificateInstallationRes = try exchange(.iso20CommonMessages,
-            CommonMessagesCodec.encode(CertificateInstallationReq(
-                header: header,
-                oEMProvisioningCertificateChain: chain,
-                listOfRootCertificateIDs: ListOfRootCertificateIDsType(rootCertificateID: [
-                    X509IssuerSerialType(x509IssuerName: "CN=V2GRootCA (dev)", x509SerialNumber: 1)
-                ]),
-                maximumContractCertificateChains: 1)))
+            certInstallRequests += 1
+            res = try exchange(.iso20CommonMessages,
+                CommonMessagesCodec.encode(CertificateInstallationReq(
+                    header: header,
+                    oEMProvisioningCertificateChain: chain,
+                    listOfRootCertificateIDs: ListOfRootCertificateIDsType(rootCertificateID: [
+                        X509IssuerSerialType(x509IssuerName: "CN=V2GRootCA (dev)", x509SerialNumber: 1)
+                    ]),
+                    maximumContractCertificateChains: 1)))
+            certInstallResponseCode = res.responseCode
+            if res.eVSEProcessing == .Finished { break }
+            try ongoing.tick()
+            pollDelay(Self.pollIntervalMs)
+        }
+
+        // FAILED_* has already ended the session.
+        if res.responseCode.rawValue >= ExiIso20Common.ResponseCode.WARNING_AuthorizationSelectionInvalid.rawValue { return }
 
         let verdict = Iso20ContractCheck.evaluate(res, headerSignature: res.header.signature)
         installedContractVerdict     = verdict
