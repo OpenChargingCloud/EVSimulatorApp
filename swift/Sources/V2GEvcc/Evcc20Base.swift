@@ -320,17 +320,18 @@ open class Evcc20Base {
     /// car can say it asked.
     public private(set) var resumeRefused = false
 
-    /// Resume a paused predecessor — all three values at once; see ``resumeBinding``.
+    /// Resume a paused predecessor — all its values at once; see ``resumeBinding``.
     public func resume(from paused: ResumableSession?) {
         resumeSessionId       = paused?.sessionId
         resumeBinding         = paused?.binding
+        sessionCtx.seccOffset = paused?.seccOffset
         resumeEnergyServiceId = paused?.energyServiceId ?? 0
     }
 
     /// What this session hands on when it pauses.
     public var pausedSession: ResumableSession {
         ResumableSession(sessionId: sessionCtx.sessionId, binding: sessionBinding,
-                         energyServiceId: selectedEnergyServiceId)
+                         energyServiceId: selectedEnergyServiceId, seccOffset: sessionCtx.seccOffset)
     }
 
     /// The contract certificate (DER) installed via CertificateInstallation, once recovered.
@@ -444,9 +445,14 @@ open class Evcc20Base {
         }
 
         let setupRes: SessionSetupRes = try exchange(.iso20CommonMessages,
-            CommonMessagesCodec.encode(SessionSetupReq(header: sessionCtx.toCommonHeader(),
+            CommonMessagesCodec.encode(SessionSetupReq(header: sessionCtx.toOpeningHeader(),
                                                        eVCCID: "EVCC01")))
         sessionSetupCode = setupRes.responseCode
+
+        // From here on this car stamps in the station's time, whatever its own clock says.
+        if let seccTimeStamp {
+            sessionCtx.synchronize(seccTimeStamp, joined: setupRes.responseCode == .OK_OldSessionJoined)
+        }
 
         // Adopt the station-assigned SessionID: every subsequent request header must carry it, not
         // the all-zero id SessionSetup opens with (§7.9.2.4). A live Josev run caught this — its

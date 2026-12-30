@@ -209,16 +209,17 @@ abstract class Evcc20Base(
     var resumeRefused: Boolean = false
         private set
 
-    /** Resume a paused predecessor — all three values at once; see [resumeBinding]. */
+    /** Resume a paused predecessor — all its values at once; see [resumeBinding]. */
     fun resumeFrom(paused: ResumableSession?) {
         resumeSessionId       = paused?.sessionId
         resumeBinding         = paused?.binding
+        sessionCtx.seccOffset = paused?.seccOffset
         resumeEnergyServiceId = paused?.energyServiceId ?: 0u
     }
 
     /** What this session hands on when it pauses. */
     val pausedSession: ResumableSession
-        get() = ResumableSession(sessionId, sessionBinding, selectedEnergyServiceId)
+        get() = ResumableSession(sessionId, sessionBinding, selectedEnergyServiceId, sessionCtx.seccOffset)
 
     /** The contract certificate (DER) installed via CertificateInstallation, once recovered. */
     var installedContractCertificate: ByteArray? = null
@@ -596,8 +597,11 @@ abstract class Evcc20Base(
         resumeSessionId?.let { sessionCtx.sessionId = it }   // rejoin: SessionSetupReq carries it
 
         val setupRes = exchange<SessionSetupRes>(MessageSet.Iso20CommonMessages,
-            CommonMessagesCodec.encode(SessionSetupReq(sessionCtx.toCommonHeader(), "EVCC01")))
+            CommonMessagesCodec.encode(SessionSetupReq(sessionCtx.toOpeningHeader(), "EVCC01")))
         sessionSetupCode = setupRes.responseCode
+
+        // From here on this car stamps in the station's time, whatever its own clock says.
+        seccTimeStamp?.let { sessionCtx.synchronize(it, joined = setupRes.responseCode == ResponseCode.OK_OldSessionJoined) }
 
         // Adopt the station-assigned SessionID: every subsequent request header must carry it, not
         // the all-zero id SessionSetup opens with (§7.9.2.4). A live Josev run caught this — its

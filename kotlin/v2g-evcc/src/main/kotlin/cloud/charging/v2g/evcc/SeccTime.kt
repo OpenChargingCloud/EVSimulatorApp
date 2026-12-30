@@ -15,6 +15,18 @@ object SeccTime {
     /** How far a station's clock may be off for its stamp still to be taken as seconds: a day. */
     private const val SECONDS_WINDOW: ULong = 86_400u
 
+    /** April 2022, when -20 was published. A clock before that is not set. */
+    private const val FIRST_POSSIBLE: ULong = 1_648_771_200_000_000u
+
+    /** Year 9999. Beyond it a stamp is no time, and sums with it could leave 64 bits. */
+    private const val LAST_POSSIBLE: ULong = 253_402_300_799_000_000u
+
+    /** Whether a car whose own clock says this knows the time at all (`[V2G20-1535]`). */
+    fun isKnown(ownMicroseconds: ULong): Boolean = ownMicroseconds >= FIRST_POSSIBLE
+
+    /** Whether a station's stamp can be a time. */
+    fun isTime(microseconds: ULong): Boolean = microseconds <= LAST_POSSIBLE
+
     /**
      * A station's [stamp] in microseconds; [ownMicroseconds] is this car's clock at that moment.
      *

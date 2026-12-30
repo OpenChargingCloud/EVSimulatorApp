@@ -11,6 +11,18 @@ public enum SeccTime {
     /// How far a station's clock may be off for its stamp still to be taken as seconds: a day.
     private static let secondsWindow: UInt64 = 86_400
 
+    /// April 2022, when -20 was published. A clock before that is not set.
+    private static let firstPossible: UInt64 = 1_648_771_200_000_000
+
+    /// Year 9999. Beyond it a stamp is no time, and sums with it could leave 64 bits.
+    private static let lastPossible: UInt64 = 253_402_300_799_000_000
+
+    /// Whether a car whose own clock says this knows the time at all (`[V2G20-1535]`).
+    public static func isKnown(_ ownMicroseconds: UInt64) -> Bool { ownMicroseconds >= firstPossible }
+
+    /// Whether a station's stamp can be a time.
+    public static func isTime(_ microseconds: UInt64) -> Bool { microseconds <= lastPossible }
+
     /// A station's `stamp` in microseconds; `ownMicroseconds` is this car's clock at that moment.
     ///
     /// Stamps are microseconds. But Josev, eVDriveFlow and EVerest up to 2026.02 send seconds, and read as

@@ -26,17 +26,44 @@ public final class SessionContext {
         self.clock = clock
     }
 
+    /// How many microseconds SECC time is ahead of this car's own clock; nil while that is not known. The
+    /// clock itself is not set by it (note 2 to `[V2G20-1534]`). Settable because a car that resumes a session
+    /// knows it already (``ResumableSession/seccOffset``).
+    public var seccOffset: Int64?
+
     private var lastTimeStamp: UInt64 = 0
 
     /// This car's own clock now, in microseconds, without stamping a message.
     public func now() -> UInt64 { clock() }
 
-    /// The stamp for the next message: now, and always later than the one before (`[V2G20-1537]`), also
+    /// Takes the station's `SessionSetupRes` as the reference for every later stamp (`[V2G20-1536]`):
+    /// `seccMicroseconds` is its `TimeStamp`, just received. `joined` says whether the station joined the
+    /// paused session this car asked for.
+    ///
+    /// The opening stamp was a guess and may lie ahead of the station. In a new session the stamps may then go
+    /// back this once (`[V2G20-1538]`). A resumed session that already spoke SECC time never goes back. A value
+    /// that is no time changes nothing.
+    public func synchronize(_ seccMicroseconds: UInt64, joined: Bool) {
+        guard SeccTime.isTime(seccMicroseconds) else { return }
+        if !joined || seccOffset == nil { lastTimeStamp = seccMicroseconds }
+        seccOffset = Int64(seccMicroseconds) - Int64(clock())
+    }
+
+    /// The stamp for the next message: SECC time now, and always later than the one before (`[V2G20-1537]`), also
     /// when the clock stands still or is set back. So one header is one message; build none just to look
     /// at it, or the bytes of a replayed session no longer match.
     private func nextTimeStamp() -> UInt64 {
-        lastTimeStamp = max(clock(), lastTimeStamp + 1)
+        let now = Int64(clock()) + (seccOffset ?? 0)
+        lastTimeStamp = max(UInt64(max(now, 0)), lastTimeStamp + 1)
         return lastTimeStamp
+    }
+
+    /// The header of `SessionSetupReq`: this car's best guess of SECC time, or zero when its clock was never
+    /// set (`[V2G20-1535]`).
+    public func toOpeningHeader() -> ExiIso20Common.MessageHeaderType {
+        seccOffset != nil || SeccTime.isKnown(clock())
+            ? toCommonHeader()
+            : ExiIso20Common.MessageHeaderType(sessionID: sessionId, timeStamp: 0)
     }
 
     public func toCommonHeader() -> ExiIso20Common.MessageHeaderType {

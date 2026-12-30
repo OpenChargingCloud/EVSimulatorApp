@@ -71,9 +71,14 @@ object SessionBinding20 {
  * and one offered without its energy service is a session that has forgotten what it was doing — a
  * resumed -20 session does not renegotiate the service, so it would otherwise stop expecting the
  * message types a bidirectional transfer requires.
+ *
+ * [seccOffset] is how many microseconds the station's clock was ahead of the car's: the car opens the resumed
+ * session in SECC time with it, because there its stamps may not go back again (`[V2G20-1538]` exempts new
+ * sessions).
  */
 class ResumableSession(
     val sessionId: ByteArray,
     val binding: ByteArray?,
     val energyServiceId: UShort,
+    val seccOffset: Long? = null,
 )
