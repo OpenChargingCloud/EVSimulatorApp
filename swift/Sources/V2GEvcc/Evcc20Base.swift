@@ -256,7 +256,9 @@ open class Evcc20Base {
         }
         let reply = try CommonMessagesCodec.decodeAny(Array(frame[MeteringConfirmation.v2gtpHeaderSize...]))
         try refuseOnFailure(reply)
-        if let seccTime = Self.timeStamp(of: reply) { seccTimeStamp = seccTime }
+        if let stamp = Self.timeStamp(of: reply) {
+            seccTimeStamp = SeccTime.microseconds(stamp, ownMicroseconds: sessionCtx.now())
+        }
         exchanges += 1
         return reply
     }
@@ -318,17 +320,18 @@ open class Evcc20Base {
     /// car can say it asked.
     public private(set) var resumeRefused = false
 
-    /// Resume a paused predecessor — all three values at once; see ``resumeBinding``.
+    /// Resume a paused predecessor — all its values at once; see ``resumeBinding``.
     public func resume(from paused: ResumableSession?) {
         resumeSessionId       = paused?.sessionId
         resumeBinding         = paused?.binding
+        sessionCtx.seccOffset = paused?.seccOffset
         resumeEnergyServiceId = paused?.energyServiceId ?? 0
     }
 
     /// What this session hands on when it pauses.
     public var pausedSession: ResumableSession {
         ResumableSession(sessionId: sessionCtx.sessionId, binding: sessionBinding,
-                         energyServiceId: selectedEnergyServiceId)
+                         energyServiceId: selectedEnergyServiceId, seccOffset: sessionCtx.seccOffset)
     }
 
     /// The contract certificate (DER) installed via CertificateInstallation, once recovered.
@@ -343,6 +346,13 @@ open class Evcc20Base {
 
     /// Whether that response's CPS signature held — both halves of ``installedContractVerdict``.
     public private(set) var installedContractSignatureOk = false
+
+    /// What the station's last CertificateInstallationRes said, or nil when the exchange never ran. A
+    /// `WARNING_*` means it had no contract for this car, and everything called `installed…` stays empty.
+    public private(set) var certInstallResponseCode: ExiIso20Common.ResponseCode?
+
+    /// How many requests it took: more than one when the station had to wait for its backend.
+    public private(set) var certInstallRequests = 0
 
     /// How this session authorized: `"eim"`, or `"pnc-signed"`.
     public private(set) var authorizationMode = "eim"
@@ -435,9 +445,14 @@ open class Evcc20Base {
         }
 
         let setupRes: SessionSetupRes = try exchange(.iso20CommonMessages,
-            CommonMessagesCodec.encode(SessionSetupReq(header: sessionCtx.toCommonHeader(),
+            CommonMessagesCodec.encode(SessionSetupReq(header: sessionCtx.toOpeningHeader(),
                                                        eVCCID: "EVCC01")))
         sessionSetupCode = setupRes.responseCode
+
+        // From here on this car stamps in the station's time, whatever its own clock says.
+        if let seccTimeStamp {
+            sessionCtx.synchronize(seccTimeStamp, joined: setupRes.responseCode == .OK_OldSessionJoined)
+        }
 
         // Adopt the station-assigned SessionID: every subsequent request header must carry it, not
         // the all-zero id SessionSetup opens with (§7.9.2.4). A live Josev run caught this — its
@@ -679,17 +694,29 @@ open class Evcc20Base {
             "id1", CommonMessagesCodec.encodeFragment_OEMProvisioningCertificateChain(chain),
             oem.oemSignKey, oem.suite)
 
-        var header = sessionCtx.toCommonHeader()
-        header.signature = signature
+        let ongoing = OngoingGuard("CertificateInstallation", limitMillis: ongoingTimeoutMillis)
+        var res: CertificateInstallationRes
+        while true {
+            var header = sessionCtx.toCommonHeader()
+            header.signature = signature
 
-        let res: CertificateInstallationRes = try exchange(.iso20CommonMessages,
-            CommonMessagesCodec.encode(CertificateInstallationReq(
-                header: header,
-                oEMProvisioningCertificateChain: chain,
-                listOfRootCertificateIDs: ListOfRootCertificateIDsType(rootCertificateID: [
-                    X509IssuerSerialType(x509IssuerName: "CN=V2GRootCA (dev)", x509SerialNumber: 1)
-                ]),
-                maximumContractCertificateChains: 1)))
+            certInstallRequests += 1
+            res = try exchange(.iso20CommonMessages,
+                CommonMessagesCodec.encode(CertificateInstallationReq(
+                    header: header,
+                    oEMProvisioningCertificateChain: chain,
+                    listOfRootCertificateIDs: ListOfRootCertificateIDsType(rootCertificateID: [
+                        X509IssuerSerialType(x509IssuerName: "CN=V2GRootCA (dev)", x509SerialNumber: 1)
+                    ]),
+                    maximumContractCertificateChains: 1)))
+            certInstallResponseCode = res.responseCode
+            if res.eVSEProcessing == .Finished { break }
+            try ongoing.tick()
+            pollDelay(Self.pollIntervalMs)
+        }
+
+        // FAILED_* has already ended the session.
+        if res.responseCode.rawValue >= ExiIso20Common.ResponseCode.WARNING_AuthorizationSelectionInvalid.rawValue { return }
 
         let verdict = Iso20ContractCheck.evaluate(res, headerSignature: res.header.signature)
         installedContractVerdict     = verdict
@@ -759,7 +786,9 @@ open class Evcc20Base {
         try stream.writeFrame(expectedSet, payload)
         let reply = try stream.readFrame()
         try refuseOnFailure(reply.message)
-        if let seccTime = Self.timeStamp(of: reply.message) { seccTimeStamp = seccTime }
+        if let stamp = Self.timeStamp(of: reply.message) {
+            seccTimeStamp = SeccTime.microseconds(stamp, ownMicroseconds: sessionCtx.now())
+        }
         exchanges += 1
         return reply
     }
@@ -915,7 +944,9 @@ open class Evcc20Base {
     /// the rules, and for why the anchor used to be 1970.
     private func buildEvPowerProfile(_ scheduleRes: ScheduleExchangeRes) -> EVPowerProfileType {
 
-        let now         = seccTimeStamp ?? sessionCtx.toCommonHeader().timeStamp
+        // Whole seconds, because the entries count in seconds: a profile that starts between two of them
+        // would run on past the end of the offered slot ([V2G20-1559]).
+        let now         = (seccTimeStamp ?? sessionCtx.now()) / SeccTime.microsecondsPerSecond
         let discharging = preferDynamicControlMode || !bidirectionalService
                               ? nil
                               : scheduleRes.scheduled_SEResControlMode?.scheduleTuple.first?.dischargingSchedule
@@ -934,8 +965,8 @@ open class Evcc20Base {
                                          dynamic: preferDynamicControlMode, dischargeW: scheduledDischargeW)
     }
 
-    /// SECC time as the station last stated it: the `TimeStamp` of its latest response, in seconds; nil
-    /// until the first. `[V2G20-1536]` makes the station's header the reference for SECC time, and taking
+    /// SECC time as the station last stated it: the `TimeStamp` of its latest response, in
+    /// microseconds, also from a station that stamps seconds (``SeccTime``); nil until the first. `[V2G20-1536]` makes the station's header the reference for SECC time, and taking
     /// it from the response rather than our clock keeps a replayed session a pure function of the
     /// responses.
     public private(set) var seccTimeStamp: UInt64?

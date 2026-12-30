@@ -24,12 +24,12 @@ final class Evcc20FailureTests: XCTestCase {
 
     private func evcc() -> Evcc20Dc {
         // The transport is never touched: refuseOnFailure inspects a decoded message and nothing else.
-        Evcc20Dc(V2GTPStream(SilentTransport()), clock: { 1_767_225_600 })
+        Evcc20Dc(V2GTPStream(SilentTransport()), clock: { 1_767_225_600_000_000 })
     }
 
     private func cableCheck(_ code: ExiIso20DC.ResponseCode) -> DC_CableCheckRes {
         DC_CableCheckRes(header: ExiIso20DC.MessageHeaderType(sessionID: [UInt8](repeating: 0, count: 8),
-                                                              timeStamp: 1_767_225_600,
+                                                              timeStamp: 1_767_225_600_000_000,
                                                               signature: nil),
                          responseCode: code,
                          eVSEProcessing: .Finished)
@@ -80,7 +80,7 @@ final class Evcc20FailureTests: XCTestCase {
     // ── AuthorizationRes, where a WARNING does end it ───────────────────────────────────────────
 
     private func header() -> ExiIso20Common.MessageHeaderType {
-        ExiIso20Common.MessageHeaderType(sessionID: [UInt8](repeating: 0x22, count: 8), timeStamp: 1_767_225_600)
+        ExiIso20Common.MessageHeaderType(sessionID: [UInt8](repeating: 0x22, count: 8), timeStamp: 1_767_225_600_000_000)
     }
 
     /// A Plug & Charge station up to its verdict on the contract, which is `verdict`.
@@ -108,7 +108,7 @@ final class Evcc20FailureTests: XCTestCase {
         let station = pncStation(.WARNING_CertificateValidationError)
         try SapHandshake.runEvccSide(station.stream, .iso15118_20, .dc)
 
-        let evcc = Evcc20Dc(station.stream, clock: { 1_767_225_600 })
+        let evcc = Evcc20Dc(station.stream, clock: { 1_767_225_600_000_000 })
         evcc.pnc = try PncMaterial.options
         XCTAssertThrowsError(try evcc.run()) { error in
             let text = String(describing: error)
@@ -135,7 +135,7 @@ final class Evcc20FailureTests: XCTestCase {
 
         let station = pncStation(.WARNING_CertificateValidationError)
         try SapHandshake.runEvccSide(station.stream, .iso15118_20, .dc)
-        let evcc = Evcc20Dc(station.stream, clock: { 1_767_225_600 })
+        let evcc = Evcc20Dc(station.stream, clock: { 1_767_225_600_000_000 })
         evcc.pnc = try PncMaterial.options
         XCTAssertThrowsError(try evcc.run())
 

@@ -10,7 +10,7 @@ import XCTest
 /// the station's answered SchemaID, and the session that has to follow it.
 final class SapHandshakeTests: XCTestCase {
 
-    private let recordedAt: () -> UInt64 = { 1_767_225_600 }
+    private let recordedAt: () -> UInt64 = { 1_767_225_600_000_000 }
 
     private func both(_ mode: PowerMode) -> [SapOffer] {
         [SapOffer(.iso15118_20, mode), SapOffer(.iso15118_2, mode)]

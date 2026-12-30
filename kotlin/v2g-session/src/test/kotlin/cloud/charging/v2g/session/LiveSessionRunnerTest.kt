@@ -76,7 +76,7 @@ class LiveSessionRunnerTest {
             monotonicMillis  = SteppingClock()::read,
             // -20 stamps a timestamp into every message header, so without the recording's own
             // instant not one frame would match. Same value the EVCC trace tests use.
-            wallClockSeconds = { 1_767_225_600uL },
+            wallClockMicroseconds = { 1_767_225_600_000_000uL },
             pollDelay        = { },
             sessionName      = { session })
 

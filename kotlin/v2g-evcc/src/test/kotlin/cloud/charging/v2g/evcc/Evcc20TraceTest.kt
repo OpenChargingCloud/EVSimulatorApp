@@ -39,7 +39,7 @@ class Evcc20TraceTest {
      * without pinning the clock to the recording's own value not one frame would match. That is not
      * a quirk of the test: it is the reason `SessionContext` takes a clock instead of reading one.
      */
-    private val recordedAt: () -> ULong = { 1_767_225_600uL }
+    private val recordedAt: () -> ULong = { 1_767_225_600_000_000uL }
 
     // ── the -20 service renegotiation ─────────────────────────────────────
 

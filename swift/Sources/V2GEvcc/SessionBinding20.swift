@@ -71,15 +71,21 @@ public enum SessionBinding20 {
 /// claim, and one offered without its energy service is a session that has forgotten what it was
 /// doing — a resumed -20 session does not renegotiate the service, so it would otherwise stop
 /// expecting the message types a bidirectional transfer requires.
+///
+/// `seccOffset` is how many microseconds the station's clock was ahead of the car's: the car opens the resumed
+/// session in SECC time with it, because there its stamps may not go back again (`[V2G20-1538]` exempts new
+/// sessions).
 public struct ResumableSession: Sendable {
 
     public let sessionId: [UInt8]
     public let binding: [UInt8]?
     public let energyServiceId: UInt16
+    public let seccOffset: Int64?
 
-    public init(sessionId: [UInt8], binding: [UInt8]?, energyServiceId: UInt16) {
+    public init(sessionId: [UInt8], binding: [UInt8]?, energyServiceId: UInt16, seccOffset: Int64? = nil) {
         self.sessionId       = sessionId
         self.binding         = binding
         self.energyServiceId = energyServiceId
+        self.seccOffset      = seccOffset
     }
 }

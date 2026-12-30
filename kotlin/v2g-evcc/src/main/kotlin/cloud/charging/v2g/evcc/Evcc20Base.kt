@@ -209,16 +209,17 @@ abstract class Evcc20Base(
     var resumeRefused: Boolean = false
         private set
 
-    /** Resume a paused predecessor — all three values at once; see [resumeBinding]. */
+    /** Resume a paused predecessor — all its values at once; see [resumeBinding]. */
     fun resumeFrom(paused: ResumableSession?) {
         resumeSessionId       = paused?.sessionId
         resumeBinding         = paused?.binding
+        sessionCtx.seccOffset = paused?.seccOffset
         resumeEnergyServiceId = paused?.energyServiceId ?: 0u
     }
 
     /** What this session hands on when it pauses. */
     val pausedSession: ResumableSession
-        get() = ResumableSession(sessionId, sessionBinding, selectedEnergyServiceId)
+        get() = ResumableSession(sessionId, sessionBinding, selectedEnergyServiceId, sessionCtx.seccOffset)
 
     /** The contract certificate (DER) installed via CertificateInstallation, once recovered. */
     var installedContractCertificate: ByteArray? = null
@@ -235,6 +236,15 @@ abstract class Evcc20Base(
 
     /** Whether that response's CPS signature held — both halves of [installedContractVerdict]. */
     var installedContractSignatureOk: Boolean = false
+        private set
+
+    /** What the station's last CertificateInstallationRes said, or null when the exchange never ran. A
+     *  `WARNING_*` means it had no contract for this car, and everything called `installed…` stays empty. */
+    var certInstallResponseCode: ResponseCode? = null
+        private set
+
+    /** How many requests it took: more than one when the station had to wait for its backend. */
+    var certInstallRequests: Int = 0
         private set
 
     /** How this session authorized: `"eim"`, or `"pnc-signed"`. */
@@ -308,6 +318,12 @@ abstract class Evcc20Base(
      * `SignedInstallationData` as a unit, and its AES-GCM tag refuses a wrong key outright. That tag also
      * covers for whom the key is and what it belongs to, which is why the unwrap needs the car's PCID and
      * the certificate the key came with. See [Iso20ContractCheck] and [ContractProvisioning20].
+     *
+     * The station gets the contract from a backend and answers `Ongoing` until that has delivered; the car
+     * repeats the same signed body meanwhile ([V2G20-1578]) under a header whose TimeStamp moves on. What
+     * an `Ongoing` answer carries besides is filler. A `WARNING_*` means no contract, and nothing else in
+     * the answer counts ([V2G20-1580]): the car goes on to authorize with what it has. It asks for one
+     * contract, so remaining chains do not bring it back ([V2G20-2571]).
      */
     private fun runCertificateInstallation(oem: CertInstallEvccOptions) {
 
@@ -319,13 +335,25 @@ abstract class Evcc20Base(
             "id1", CommonMessagesCodec.encodeFragment_OEMProvisioningCertificateChain(chain),
             oem.oemSignKey, oem.suite)
 
-        val res = exchange<CertificateInstallationRes>(MessageSet.Iso20CommonMessages,
-            CommonMessagesCodec.encode(CertificateInstallationReq(
-                sessionCtx.toCommonHeader().copy(signature = signature),
-                chain,
-                ListOfRootCertificateIDsType(listOf(X509IssuerSerialType("CN=V2GRootCA (dev)", BigInteger.ONE))),
-                maximumContractCertificateChains = 1u,
-                prioritizedEMAIDs = null)))
+        val guard = OngoingGuard("CertificateInstallation", ongoingTimeoutMillis)
+        var res: CertificateInstallationRes
+        while (true) {
+            certInstallRequests++
+            res = exchange<CertificateInstallationRes>(MessageSet.Iso20CommonMessages,
+                CommonMessagesCodec.encode(CertificateInstallationReq(
+                    sessionCtx.toCommonHeader().copy(signature = signature),
+                    chain,
+                    ListOfRootCertificateIDsType(listOf(X509IssuerSerialType("CN=V2GRootCA (dev)", BigInteger.ONE))),
+                    maximumContractCertificateChains = 1u,
+                    prioritizedEMAIDs = null)))
+            certInstallResponseCode = res.responseCode
+            if (res.eVSEProcessing == Processing.Finished) break
+            guard.tick()
+            pollDelay(POLL_INTERVAL_MS)
+        }
+
+        // FAILED_* has already ended the session.
+        if (res.responseCode.ordinal >= ResponseCode.WARNING_AuthorizationSelectionInvalid.ordinal) return
 
         val verdict = Iso20ContractCheck.evaluate(res, res.header.signature)
         installedContractVerdict     = verdict
@@ -569,8 +597,11 @@ abstract class Evcc20Base(
         resumeSessionId?.let { sessionCtx.sessionId = it }   // rejoin: SessionSetupReq carries it
 
         val setupRes = exchange<SessionSetupRes>(MessageSet.Iso20CommonMessages,
-            CommonMessagesCodec.encode(SessionSetupReq(sessionCtx.toCommonHeader(), "EVCC01")))
+            CommonMessagesCodec.encode(SessionSetupReq(sessionCtx.toOpeningHeader(), "EVCC01")))
         sessionSetupCode = setupRes.responseCode
+
+        // From here on this car stamps in the station's time, whatever its own clock says.
+        seccTimeStamp?.let { sessionCtx.synchronize(it, joined = setupRes.responseCode == ResponseCode.OK_OldSessionJoined) }
 
         // Adopt the station-assigned SessionID: every subsequent request header must carry it, not
         // the all-zero id SessionSetup opens with (§7.9.2.4). A live Josev run caught this — its
@@ -766,7 +797,7 @@ abstract class Evcc20Base(
         stream.writeFrame(expectedSet, payload)
         val reply = stream.readFrame()
         refuseOnFailure(reply.second)
-        timeStampOf(reply.second)?.let { seccTimeStamp = it }
+        timeStampOf(reply.second)?.let { seccTimeStamp = SeccTime.microseconds(it, sessionCtx.now()) }
         exchanges++
         return reply
     }
@@ -786,7 +817,7 @@ abstract class Evcc20Base(
                     .format(payloadType.toInt(), answeredOn.toInt()))
         val reply = CommonMessagesCodec.decodeAny(frame.copyOfRange(cloud.charging.v2g.tp.V2GTP.HEADER_SIZE, frame.size))
         refuseOnFailure(reply)
-        timeStampOf(reply)?.let { seccTimeStamp = it }
+        timeStampOf(reply)?.let { seccTimeStamp = SeccTime.microseconds(it, sessionCtx.now()) }
         exchanges++
         return reply
     }
@@ -932,7 +963,9 @@ abstract class Evcc20Base(
      *  the rules, and for why the anchor used to be 1970. */
     private fun buildEvPowerProfile(scheduleRes: ScheduleExchangeRes): EVPowerProfileType {
 
-        val now         = seccTimeStamp ?: sessionCtx.toCommonHeader().timeStamp
+        // Whole seconds, because the entries count in seconds: a profile that starts between two of them
+        // would run on past the end of the offered slot ([V2G20-1559]).
+        val now         = (seccTimeStamp ?: sessionCtx.now()) / SeccTime.MICROSECONDS_PER_SECOND
         val discharging = if (preferDynamicControlMode || !bidirectionalService) null
                           else scheduleRes.scheduled_SEResControlMode?.scheduleTuple?.firstOrNull()?.dischargingSchedule
 
@@ -947,8 +980,8 @@ abstract class Evcc20Base(
         return Iso20EvPowerProfile.build(scheduleRes, now, preferDynamicControlMode, scheduledDischargeW)
     }
 
-    /** SECC time as the station last stated it: the `TimeStamp` of its latest response, in seconds;
-     *  null until the first. `[V2G20-1536]` makes the station's header the reference for SECC time, and
+    /** SECC time as the station last stated it: the `TimeStamp` of its latest response, in
+     *  microseconds, also from a station that stamps seconds ([SeccTime]); null until the first. `[V2G20-1536]` makes the station's header the reference for SECC time, and
      *  taking it from the response rather than our clock keeps a replayed session a pure function of
      *  the responses. */
     var seccTimeStamp: ULong? = null

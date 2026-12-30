@@ -37,9 +37,9 @@ import kotlin.test.assertFailsWith
 class Evcc20OfferTest {
 
     private val sessionId  = ByteArray(8) { 0x22 }
-    private val recordedAt = { 1_767_225_600uL }
+    private val recordedAt = { 1_767_225_600_000_000uL }
 
-    private fun header() = MessageHeaderType(sessionId, 1_767_225_600u, null)
+    private fun header() = MessageHeaderType(sessionId, 1_767_225_600_000_000u, null)
 
     private fun res(msg: Any): ByteArray =
         ScriptedStation.framed(MessageSet.Iso20CommonMessages, CommonMessagesCodec.encodeAny(msg))
