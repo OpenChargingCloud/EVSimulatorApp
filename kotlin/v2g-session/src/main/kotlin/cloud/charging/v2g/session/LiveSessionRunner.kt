@@ -82,6 +82,11 @@ class LiveSessionRunner(
 
         // Before the socket, not after: a session that cannot be authorized the way it was approved
         // should not reach a station at all.
+        if (config.authorization == "pnc" && config.protocol == "iso15118-2" && config.transport == "tcp")
+            throw IllegalStateException(
+                "this configuration asks for Plug & Charge without TLS. ISO 15118-2 pays by contract over " +
+                "TLS only.")
+
         if (config.authorization == "pnc" && pnc == null)
             throw IllegalStateException(
                 "this configuration asks for Plug & Charge, and no contract credentials are installed.")
@@ -117,7 +122,10 @@ class LiveSessionRunner(
                 when (variant) {
 
                     ProtocolVariant.Iso15118_2 ->
-                        Evcc2(stream, mode, pollDelay).also { it.pnc = pnc }.run()
+                        Evcc2(stream, mode, pollDelay).also {
+                            it.withoutTls = config.transport == "tcp"
+                            it.pnc        = pnc
+                        }.run()
 
                     ProtocolVariant.Iso15118_20 ->
                         (if (mode == PowerMode.Dc) Evcc20Dc(stream, wallClockMicroseconds, pollDelay)

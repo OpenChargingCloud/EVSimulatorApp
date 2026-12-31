@@ -16,7 +16,8 @@ final class Evcc2CertificateServiceTests: XCTestCase {
 
     /// Every request up to the service selection, the last one this script can be asked, and the car.
     private func requestsTo(_ request: Iso2CertInstallOptions, _ sets: [Int16], override named: Int16? = nil,
-                            payment: [PaymentOption] = [.Contract, .ExternalPayment]) throws -> ([BodyBaseType], Evcc2) {
+                            payment: [PaymentOption] = [.Contract, .ExternalPayment],
+                            plainTcp: Bool = false) throws -> ([BodyBaseType], Evcc2) {
 
         let discovery = res(ServiceDiscoveryResType(
             responseCode: .OK,
@@ -38,15 +39,18 @@ final class Evcc2CertificateServiceTests: XCTestCase {
         var script = [ScriptedStation.sapOk(),
                       res(SessionSetupResType(responseCode: .OK_NewSessionEstablished, eVSEID: "DE*ABC*E1")),
                       discovery]
-        if payment.contains(.Contract) { script.append(detail) }
+        if payment.contains(.Contract) && !plainTcp { script.append(detail) }
         let station = ScriptedStation(script)
 
         try SapHandshake.runEvccSide(station.stream, .iso15118_2, .ac)
         let evcc = Evcc2(station.stream, .ac)
         evcc.certInstallRequest        = request
         evcc.certificateParameterSetId = named
+        evcc.withoutTls                = plainTcp
+        if plainTcp { evcc.pnc         = try PncMaterial.options }
+        let ending = payment.contains(.ExternalPayment) ? "connection closed" : "no TLS"
         XCTAssertThrowsError(try evcc.run()) { error in
-            XCTAssertTrue(String(describing: error).contains("connection closed"), String(describing: error))
+            XCTAssertTrue(String(describing: error).contains(ending), String(describing: error))
         }
 
         let bodies = try station.sessionRequestPayloads()
@@ -104,6 +108,19 @@ final class Evcc2CertificateServiceTests: XCTestCase {
         XCTAssertTrue(requests.allSatisfy { !($0 is ServiceDetailReqType) })
         XCTAssertEqual(try selected(requests), ["1"])
         XCTAssertNil(evcc.certificateParameterSetsOffered)
+    }
+
+
+    /// [V2G2-633], [V2G2-635]: over plain TCP this car has a contract, could get another one here, and uses
+    /// neither. At a station that takes nothing else it ends the session.
+    func testWithoutTlsTheCarPaysExternallyWhateverIsOffered() throws {
+        let (requests, _) = try requestsTo(try OemMaterial.iso2Install, [1], plainTcp: true)
+        XCTAssertTrue(requests.allSatisfy { !($0 is ServiceDetailReqType) })
+        XCTAssertEqual(try selected(requests), ["1"])
+        XCTAssertEqual(try selection(requests).selectedPaymentOption, .ExternalPayment)
+
+        let (turnedAway, _) = try requestsTo(try OemMaterial.iso2Install, [1], payment: [.Contract], plainTcp: true)
+        XCTAssertTrue(turnedAway.allSatisfy { !($0 is PaymentServiceSelectionReqType) })
     }
 
 }

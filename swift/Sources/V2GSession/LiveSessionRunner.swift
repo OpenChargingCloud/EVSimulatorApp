@@ -73,6 +73,12 @@ public struct LiveSessionRunner: SessionRunner {
 
         // Before the socket, not after: a session that cannot be authorized the way it was approved
         // should not reach a station at all.
+        if config.authorization == "pnc" && config.protocol == "iso15118-2" && config.transport == "tcp" {
+            throw SessionRunnerError(
+                "this configuration asks for Plug & Charge without TLS. ISO 15118-2 pays by contract over "
+              + "TLS only.")
+        }
+
         if config.authorization == "pnc" && pnc == nil {
             throw SessionRunnerError(
                 "this configuration asks for Plug & Charge, and no contract credentials are installed.")
@@ -123,7 +129,8 @@ public struct LiveSessionRunner: SessionRunner {
 
                 case .iso15118_2:
                     let evcc = Evcc2(stream, mode, pollDelay: pollDelay)
-                    evcc.pnc = pnc
+                    evcc.withoutTls = config.transport == "tcp"
+                    evcc.pnc        = pnc
                     try evcc.run()
 
                 case .iso15118_20:

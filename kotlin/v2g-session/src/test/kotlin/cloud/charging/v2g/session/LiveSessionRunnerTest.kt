@@ -165,6 +165,25 @@ class LiveSessionRunnerTest {
     }
 
 
+    /** Likewise Plug & Charge over plain TCP, which ISO 15118-2 does not have ([V2G2-633]). Paying externally
+     *  instead would not be what was approved. */
+    @Test
+    fun `an iso2 pnc session without TLS never reaches the station`() {
+
+        var connected = false
+
+        val runner = LiveSessionRunner(connect = { connected = true; error("should not get here") })
+
+        val thrown = kotlin.runCatching {
+            runner.run(SessionConfig("127.0.0.1", 15118, "tcp", "iso15118-2", "ac", "pnc")) { }
+        }.exceptionOrNull()
+
+        assertTrue(thrown is IllegalStateException, "expected a refusal, got $thrown")
+        assertTrue(thrown.message!!.contains("without TLS"), thrown.message)
+        assertTrue(!connected, "the transport was opened for a session that cannot be authorized")
+    }
+
+
     /**
      * The frame tap fires once per frame, in the order the frames crossed.
      *

@@ -150,6 +150,28 @@ final class LiveSessionRunnerTests: XCTestCase {
     }
 
 
+    /// Likewise Plug & Charge over plain TCP, which ISO 15118-2 does not have ([V2G2-633]). Paying
+    /// externally instead would not be what was approved.
+    func testAnIso2PncSessionWithoutTlsNeverReachesTheStation() {
+
+        let connected = Attempt()
+
+        let runner = LiveSessionRunner(connect: { _ in
+            connected.happened = true
+            throw StationError("should not get here")
+        })
+
+        let config = SessionConfig(host: "127.0.0.1", port: 15118, transport: "tcp",
+                                   protocol: "iso15118-2", mode: "ac", authorization: "pnc")
+
+        XCTAssertThrowsError(try runner.run(config) { _ in }) { error in
+            XCTAssertTrue("\(error)".contains("without TLS"), "\(error)")
+        }
+        XCTAssertFalse(connected.happened,
+                       "the transport was opened for a session that cannot be authorized")
+    }
+
+
     /// The frame tap fires once per frame, in the order the frames crossed.
     ///
     /// Compared against the recording's own frame list rather than against a uniqueness assumption: a
