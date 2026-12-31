@@ -76,8 +76,9 @@ open — `tools/EVSimulatorApp.WsBridge` is the second of those. See `docs/CONCE
 
 Reaching it from `app/` needs a bundler, because the codec is TypeScript and a browser loads `.js`.
 
-## A note on the npm advisory
+## A note on npm advisories
 
-`npm audit` reports one moderate advisory against `uuid`, reached through `@capacitor/cli`. It is
-build-time tooling and ships in nothing; `audit fix --force` would move `@capacitor/cli` across a
-major version. Left as it is, and named here rather than discovered later.
+`npm audit` reports nothing as of 2026-12-31. What it has reported so far was reached through
+`@capacitor/cli`: build-time tooling that ships in nothing, but runs on the machine that builds the app.
+A finding in `@capacitor/core`, `android` or `ios` is a different matter, because that code is the app.
+Capacitor then moves in all the places `.github/dependabot.yml` lists, not in `package.json` alone.

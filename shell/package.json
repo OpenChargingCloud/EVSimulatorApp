@@ -13,12 +13,12 @@
     "open:ios": "cap open ios"
   },
   "dependencies": {
-    "@capacitor/android": "^8.6.3",
-    "@capacitor/core": "^8.6.3",
-    "@capacitor/ios": "^8.6.3",
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/ios": "^8.7.2",
     "@open-charging-cloud/capacitor-ev-simulator": "file:../capacitor"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.3"
+    "@capacitor/cli": "^8.7.2"
   }
 }

@@ -55,10 +55,10 @@ gates with one definition of what "the gates" are:
 bash tools/port-gates.sh kotlin
 ```
 
-**Use the wrapper, not a `gradle` on the PATH.** The build pins the Kotlin plugin at 2.4.21, which
+**Use the wrapper, not a `gradle` on the PATH.** The build pins the Kotlin plugin at 2.5.0, which
 needs a Gradle far newer than several still in circulation, and until 2026-08-16 nothing here said
 which — a machine carrying 7.0.2 got a plugin-isolation error naming neither version. The wrapper is
-the same one `capacitor/android` and `shell/android` carry, byte for byte — 8.14.8 today.
+the same one `capacitor/android` and `shell/android` carry, byte for byte — 8.14.9 today.
 
 `--rerun-tasks` matters: Gradle caches the `test` task and will report `BUILD SUCCESSFUL`
 without having run anything. `--continue` matters for a different reason: without it Gradle stops at
