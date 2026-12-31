@@ -14,4 +14,7 @@ dependencies {
     api(project(":v2g-certificates"))
 
     testImplementation(kotlin("test"))
+
+    // A contract key to sign with. The runner itself never sees one, only the signer it is handed.
+    testImplementation(project(":v2g-keystore"))
 }

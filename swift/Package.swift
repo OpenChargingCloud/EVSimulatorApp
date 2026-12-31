@@ -186,7 +186,8 @@ let package = Package(
         .target(name: "V2GSession", dependencies: [
             "V2GBridge", "V2GEvcc", "V2GCertificates",
         ]),
-        .testTarget(name: "V2GSessionTests", dependencies: ["V2GSession"]),
+        // V2GKeystore for a contract key to sign with. The runner itself only sees the signer it is handed.
+        .testTarget(name: "V2GSessionTests", dependencies: ["V2GSession", "V2GEvcc", "V2GKeystore"]),
 
         // Test-only: the JSON-LD documents this back end produces, against the ones C# produces.
         // Its own test target because the property is about ALL message sets at once, and no
