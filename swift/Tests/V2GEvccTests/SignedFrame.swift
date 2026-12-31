@@ -6,6 +6,7 @@ import ExiIso20Common
 import V2GDispatch
 import V2GTP
 import V2GKeystore
+import V2GCertificates
 @testable import V2GEvcc
 
 /// The Swift half of the signature-aware comparison, mirroring `SignedFrame.cs`.
@@ -165,6 +166,29 @@ enum SignedFrame {
     /// afresh, so a test may change the result without touching anything else.
     static func messageOf(_ frame: [UInt8]) throws -> Any {
         try decode(frame).1
+    }
+
+    /// The public key of the contract a -2 station issues in this frame, or nil for any other frame.
+    ///
+    /// In -2 the car pays with the contract it was issued two messages earlier, so such a session has two
+    /// signers. The second is minted anew with every recording and is in no material file: it is read
+    /// from the recorded station's answer, never from what the car sent.
+    static func issuedContractKey(_ frame: TraceFrame) -> P256.Signing.PublicKey? {
+        // By name first: the opening handshake shares its payload type with -2 and is no -2 document.
+        guard ["CertificateInstallationResType", "CertificateUpdateResType"].contains(frame.message),
+              let decoded = try? decode(frame.bytes),
+              let message = decoded.1 as? ExiIso2.V2G_Message else { return nil }
+
+        let certificate: [UInt8]
+        switch message.body.bodyElement {
+        case let installed as ExiIso2.CertificateInstallationResType:
+            certificate = installed.contractSignatureCertChain.certificate
+        case let renewed as ExiIso2.CertificateUpdateResType:
+            certificate = renewed.contractSignatureCertChain.certificate
+        default:
+            return nil
+        }
+        return (try? V2GCertificate(der: certificate))?.p256VerificationKey
     }
 
     /// A P-256 public key from the two field elements the trace records. CryptoKit takes them

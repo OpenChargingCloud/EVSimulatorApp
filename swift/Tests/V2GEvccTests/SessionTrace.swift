@@ -151,7 +151,8 @@ final class TraceReplay: V2GByteStream {
     private var cachedSigningKey: CorpusKey?
 
     /// The corpus public key, built once. Verification needs a key from outside the frame — taking
-    /// one from the message itself would accept anything a port cared to sign with.
+    /// one from the message itself would accept anything a port cared to sign with. A -2 session that
+    /// installs a contract changes it halfway, see ``SignedFrame/issuedContractKey(_:)``.
     private func signingKey() throws -> CorpusKey {
         if let cachedSigningKey { return cachedSigningKey }
         guard let key = trace.signingKey else {
@@ -233,6 +234,10 @@ final class TraceReplay: V2GByteStream {
                     "signature is substituted, but the signature it actually produced does not verify " +
                     "against the corpus key. The message is right and the signing is not — a wrong " +
                     "key, wrong octets, or a wrong signature encoding.")
+            }
+
+            if let issued = SignedFrame.issuedContractKey(exchange.response) {
+                cachedSigningKey = .p256(issued)
             }
 
             readable += exchange.response.bytes

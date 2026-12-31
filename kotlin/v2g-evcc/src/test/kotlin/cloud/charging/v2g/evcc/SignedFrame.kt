@@ -14,6 +14,8 @@ import cloud.charging.v2g.tp.V2GTP
 import cloud.charging.v2g.tp.V2GTPDecodeResult
 import cloud.charging.v2g.tp.V2GTPDispatcher
 
+import cloud.charging.v2g.iso2.CertificateInstallationResType
+import cloud.charging.v2g.iso2.CertificateUpdateResType
 import cloud.charging.v2g.iso2.Iso15118_2Codec
 import cloud.charging.v2g.iso2.MeteringReceiptReqType
 import cloud.charging.v2g.iso2.SignatureValueType as I2SignatureValueType
@@ -145,6 +147,23 @@ internal object SignedFrame {
 
         val point = ECPoint(BigInteger(1, hex(xHex)), BigInteger(1, hex(yHex)))
         return KeyFactory.getInstance("EC").generatePublic(ECPublicKeySpec(point, parameters))
+    }
+
+    /**
+     * The public key of the contract a -2 station issues in this frame, or null for any other frame.
+     *
+     * In -2 the car pays with the contract it was issued two messages earlier, so such a session has two
+     * signers. The second is minted anew with every recording and is in no material file: it is read from
+     * the recorded station's answer, never from what the car sent.
+     */
+    fun issuedContractKey(frame: TraceFrame): PublicKey? {
+        // By name first: the opening handshake shares its payload type with -2 and is no -2 document.
+        if (frame.message !in setOf("CertificateInstallationResType", "CertificateUpdateResType")) return null
+        return when (val body = (messageOf(frame.bytes) as V2G_Message).body.bodyElement) {
+            is CertificateInstallationResType -> publicKeyOf(body.contractSignatureCertChain.certificate)
+            is CertificateUpdateResType       -> publicKeyOf(body.contractSignatureCertChain.certificate)
+            else                              -> null
+        }
     }
 
     // Deliberately a closed `when` that throws on anything unlisted rather than a reflective walk.

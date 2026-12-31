@@ -6,6 +6,7 @@ import java.security.PrivateKey
 import cloud.charging.v2g.metering.EvMeter
 import cloud.charging.v2g.certificates.V2GCertificate
 import cloud.charging.v2g.iso2.*
+import cloud.charging.v2g.keystore.InMemoryP256Signer
 import cloud.charging.v2g.tp.MessageSet
 
 /**
@@ -111,8 +112,10 @@ class Evcc2(
     var pnc: PncEvccOptions? = null
 
     /** Provisioning credentials. When set — and the station advertises the certificate service — the
-     *  EVCC selects that service and asks for a contract before authorizing. Null (the default) skips
-     *  the whole exchange, which is what a car that already holds a contract does. */
+     *  EVCC selects payment by contract and that service, asks for a contract and pays with that one,
+     *  in place of [pnc] if it has both. A station that offers no `Contract` or no such service is asked
+     *  for nothing. Null (the default) skips the whole exchange, which is what a car that already holds
+     *  a contract does. */
     var certInstallRequest: Iso2CertInstallOptions? = null
 
     /** The parameter-set id this car names when it selects the certificate service, overriding the
@@ -203,6 +206,7 @@ class Evcc2(
     private var chosenTupleId: UByte = 1u
     private var chargingProfile: ChargingProfileType? = null
     private var energyTransferMode: EnergyTransferMode? = null   // chosen from what the station offered
+    private var credentials: PncEvccOptions? = null              // what this session pays with: pnc, or the contract installed
 
 
     fun run() {
@@ -228,21 +232,24 @@ class Evcc2(
         // 2026-08-03 (the schema makes ChargeService mandatory, so unlike C# there is no null case).
         val chargeServiceId = discovery.chargeService.serviceID
 
-        // Plug & Charge only if we have credentials AND the station offers it; otherwise EIM.
-        // Read once into a local: `pnc` is settable, and Kotlin will not smart-cast a mutable
-        // property across the calls below.
-        val credentials = pnc
-        val paymentOption = selectPaymentOption(discovery)
-        val contract = paymentOption == PaymentOption.Contract
-
         // Contract provisioning is a value-added service in -2: it has to be *found* in the station's
         // ServiceList and then selected by id, where -20 needs only a flag in AuthorizationSetupRes.
         val provisioning = certInstallRequest
-        val certificateService = provisioning?.let { request ->
+        val offeredService = provisioning?.let {
             discovery.serviceList?.service?.firstOrNull {
                 it.serviceCategory == ServiceCategory.ContractCertificate
             }
         }
+
+        // Plug & Charge only if we have credentials, or can get them here, AND the station offers it;
+        // otherwise EIM.
+        credentials = pnc
+        val paymentOption = selectPaymentOption(discovery, canProvision = offeredService != null)
+        val contract = paymentOption == PaymentOption.Contract
+
+        // Only a session that pays by contract installs one: after an external payment the next request
+        // is AuthorizationReq and nothing else ([V2G2-551]).
+        val certificateService = if (contract) offeredService else null
 
         val selected = mutableListOf(SelectedServiceType(chargeServiceId, parameterSetID = null))
         if (certificateService != null && provisioning != null)
@@ -265,16 +272,22 @@ class Evcc2(
         var authSignature: SignatureType? = null
 
         if (contract) {
+            // Read once into a local: Kotlin will not smart-cast a mutable property across the calls below.
+            val paying = credentials
+                ?: throw SessionAborted("contract provisioning: no contract to pay with came of it.")
+
             val details = send<PaymentDetailsResType>(PaymentDetailsReqType(
-                eMAID = contractEmaid(credentials!!.contractCertificate),
+                eMAID = contractEmaid(paying.contractCertificate),
                 contractSignatureCertChain = CertificateChainType(
                     id = null,
-                    certificate = credentials.contractCertificate,
-                    subCertificates = SubCertificatesType(credentials.subCertificates))))
+                    certificate = paying.contractCertificate,
+                    // Absent rather than empty: the element holds at least one certificate.
+                    subCertificates = if (paying.subCertificates.isEmpty()) null
+                                      else SubCertificatesType(paying.subCertificates))))
 
             authRequest = AuthorizationReqType(id = "id1", genChallenge = details.genChallenge)
             authSignature = XmlDsigInterop.sign2(
-                "id1", Iso15118_2Codec.encodeFragment_AuthorizationReq(authRequest), credentials.contractKey)
+                "id1", Iso15118_2Codec.encodeFragment_AuthorizationReq(authRequest), paying.contractKey)
             authorizationMode = "pnc-signed"
         }
 
@@ -445,6 +458,18 @@ class Evcc2(
                 "contract provisioning: the unwrapped key does not belong to the issued certificate.")
 
         installedContractKey = recovered
+
+        // What the operator did not sign is discarded ([V2G2-896], [V2G2-891]). A car that came with a
+        // contract still has that one. The verdict stays readable either way.
+        if (installedContractSignatureOk)
+            credentials = PncEvccOptions(
+                contractCertificate = payload.contractChain.certificate,
+                subCertificates     = payload.contractChain.subCertificates?.certificate ?: emptyList(),
+                contractKey         = InMemoryP256Signer(recovered, publicKeyDer = issuedKey.encoded))
+        else if (credentials == null)
+            throw SessionAborted(
+                "contract provisioning: the signature over the issued contract does not hold, and the car " +
+                "has no other contract to pay with.")
     }
 
     /**
@@ -465,7 +490,7 @@ class Evcc2(
      */
     private fun answerReceiptRequest(fresh: MeterInfoType?, saScheduleTupleId: UByte?, response: String) {
 
-        if (pnc == null)
+        if (credentials == null)
             throw SessionAborted(
                 "$response: ReceiptRequired = true in an EIM session. [V2G2-1024] requires FALSE there, and " +
                 "without a contract key this car has nothing to sign a MeteringReceiptReq with.")
@@ -488,7 +513,7 @@ class Evcc2(
 
         val receipt   = MeteringReceiptReqType("id2", sessionId, saScheduleTupleId, meterInfo)
         val signature = XmlDsigInterop.sign2(
-            "id2", Iso15118_2Codec.encodeFragment_MeteringReceiptReq(receipt), pnc!!.contractKey)
+            "id2", Iso15118_2Codec.encodeFragment_MeteringReceiptReq(receipt), credentials!!.contractKey)
 
         send<MeteringReceiptResType>(receipt, signature)
         meteringReceiptsSent++
@@ -703,19 +728,22 @@ class Evcc2(
 
 
     /**
-     * How this car is going to pay: by contract when it has one and the station takes it, else by
-     * external payment — and only by what is on offer.
+     * How this car is going to pay: by contract when it has one, or can get one here, and the station
+     * takes it, else by external payment — and only by what is on offer.
      *
      * External payment used to be the answer whenever it was not a contract, offered or not. A station
      * that resumes a paused contract session offers `Contract` alone ([V2G2-741]), and so does one set
      * up that way; EVerest answered `FAILED_PaymentSelectionInvalid`, rightly (2026-12-29).
+     *
+     * A car that is about to install its first contract chooses `Contract` as well. Until 2026-12-31 it
+     * chose external payment and asked all the same, which [V2G2-551] has no room for.
      */
-    private fun selectPaymentOption(discovery: ServiceDiscoveryResType): PaymentOption {
+    private fun selectPaymentOption(discovery: ServiceDiscoveryResType, canProvision: Boolean): PaymentOption {
 
         val offered = discovery.paymentOptionList.paymentOption
 
-        if (pnc != null && PaymentOption.Contract in offered) return PaymentOption.Contract
-        if (PaymentOption.ExternalPayment in offered)         return PaymentOption.ExternalPayment
+        if ((pnc != null || canProvision) && PaymentOption.Contract in offered) return PaymentOption.Contract
+        if (PaymentOption.ExternalPayment in offered)                           return PaymentOption.ExternalPayment
 
         throw SessionAborted(
             "ServiceDiscovery: the station offers no payment option this car can use (offered: " +

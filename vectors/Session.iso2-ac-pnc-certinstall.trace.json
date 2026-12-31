@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 3,
+  "generator": "ISO15118ConformanceTests.Simulation.Traces.SessionTraceCorpusTests.RegenerateTheCorpus",
+  "name": "iso2-ac-pnc-certinstall",
+  "protocol": "iso15118-2",
+  "mode": "ac",
+  "note": "AC, and a car carrying only the certificate its manufacturer built it with. It finds the contract-certificate service in the station\u0027s ServiceList, selects payment by contract and the service by id alongside the charge service, and sends a signed CertificateInstallationReq before PaymentDetails. The answer carries four separately signed elements and a contract private key ECDH-wrapped for the OEM key (\u00A77.9.2.4). The car presents that contract in the next message and signs with its key from there on.",
+  "signingKey": {
+    "x": "936c04c41e226dd4f91593763bb9dabca2a95a8ef7aa4165b9c2e06c4408a3ff",
+    "y": "a6c359993a9dabbe1c399238347e4f2ac10e2b49f41311778060f5210334fd01",
+    "curve": "P-256"
+  },
+  "exchanges": [
+    {
+      "index": 0,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "SupportedAppProtocolReq",
+        "frame": "01fe8001000000248000ebab9371d34b9b79d189a98989c1d191d191818999d26b9b3a232b30020000040040"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "SupportedAppProtocolRes",
+        "frame": "01fe80010000000480400040"
+      }
+    },
+    {
+      "index": 1,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "SessionSetupReqType",
+        "frame": "01fe800100000015809802000000000000000011d01aaf37bc04080c00"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "SessionSetupResType",
+        "frame": "01fe80010000001e8098020282c3034383c40451e0202d1114a905090ca914c4101e5ad940c0"
+      }
+    },
+    {
+      "index": 2,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "ServiceDiscoveryReqType",
+        "frame": "01fe80010000000d8098020282c3034383c40451b8"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "ServiceDiscoveryResType",
+        "frame": "01fe8001000000278098020282c3034383c40451c00008004011050c0502400200d436572746966696361746511440"
+      }
+    },
+    {
+      "index": 3,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "PaymentServiceSelectionReqType",
+        "frame": "01fe8001000000138098020282c3034383c4045130001200400110"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "PaymentServiceSelectionResType",
+        "frame": "01fe80010000000e8098020282c3034383c404514000"
+      }
+    },
+    {
+      "index": 4,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "CertificateInstallationReqType",
+        "frame": "01fe80010000028a8098020282c3034383c4044a895a1d1d1c0e8bcbddddddcb9dcccb9bdc99cbd5148bd8d85b9bdb9a58d85b0b595e1a4bd0d5a1d1d1c0e8bcbddddddcb9dcccb9bdc99cbcc8c0c0c4bcc0d0bde1b5b191cda59cb5b5bdc9948d958d91cd84b5cda184c8d4d910311b4b218812b43a3a381d1797bbbbbb973b999737b93397aa2917b1b0b737b734b1b0b616b2bc3497a429687474703a2f2f7777772e77332e6f72672f323030312f30342f786d6c656e63237368613235364202bcb226d06961e77ea2436a7f3ce43bf94dd3c75fbbc41153c84c438ac7573ec128017e1ba387ae3fa41fa7c6c6e4b8dacd9952b553167e61fb90c817bdf924f398647dd3bf20ae9ad6aace339b99f45e285355daa9538c4da7eae298da21161c92e8140ad2c8626801184100a61840f9d001810081010480550791473662b53518050304154324671e820181180d988c980b8301aa820189882ba6a4ab24a718181818181818181a19180f0b86991a981898189818181818182d0b86999b181898189818181818182d180d988c980b8301aa820189882ba6a4ab24a718181818181818181a19182c98098303954324671e81008304154324671e81808381a1000249b602620f1136ea7c8ac9bb1ddced5e5154ad477bd520b2dce17036220451ffd361accc9d4ed5df0e1cc91c1a3f2795608715a4fa0988bbc0307a90819a7e80d190180f18060301aa8e898080ff8201180018070301aa8e878080ff8202018101c418050304154324671e82018101a400182281108040dcca3b380d4bb612347f6f7d0950772c1faec165a02ef03a641d84a244e2350110287bb34f16db0eb5b2bef9b77f85296021ca3f90878aebac5bfc646e58d8e6cc80510d38f558c91d49bdbdd10d0480a19195d8a4004400",
+        "signature": "0bf0dd1c3d71fd20fd3e363725c6d66cca95aa98b3f30fdc8640bdefc9279cc323ee9df90574d6b556719cdccfa2f1429aaed54a9c626d3f5714c6d108b0e497"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "CertificateInstallationResType",
+        "frame": "01fe8001000005a88098020282c3034383c4044a895a1d1d1c0e8bcbddddddcb9dcccb9bdc99cbd5148bd8d85b9bdb9a58d85b0b595e1a4bd0d5a1d1d1c0e8bcbddddddcb9dcccb9bdc99cbcc8c0c0c4bcc0d0bde1b5b191cda59cb5b5bdc9948d958d91cd84b5cda184c8d4d910311b4b218812b43a3a381d1797bbbbbb973b999737b93397aa2917b1b0b737b734b1b0b616b2bc3497a429687474703a2f2f7777772e77332e6f72672f323030312f30342f786d6c656e63237368613235364201d9460a17351d5e28c4c23d8cda467bafe6707786e387a4926e17b6641e395ff040c46d2c86404ad0e8e8e0745e5eeeeeee5cee665cdee4ce5ea8a45ec6c2dcdedcd2c6c2d85acaf0d25e90a5a1d1d1c0e8bcbddddddcb9dcccb9bdc99cbcc8c0c0c4bcc0d0bde1b5b195b98c8dcda184c8d4d9082af24a673e190dc6424d1386f6ad0d45bb221cc9e6a4a8900b91635295862d9f010311b4b219812b43a3a381d1797bbbbbb973b999737b93397aa2917b1b0b737b734b1b0b616b2bc3497a429687474703a2f2f7777772e77332e6f72672f323030312f30342f786d6c656e63237368613235364205a317de8bab4d5438dedf4d798ee577ab72f68570e5c549417b5bc885b22b53f040c46d2c86804ad0e8e8e0745e5eeeeeee5cee665cdee4ce5ea8a45ec6c2dcdedcd2c6c2d85acaf0d25e90a5a1d1d1c0e8bcbddddddcb9dcccb9bdc99cbcc8c0c0c4bcc0d0bde1b5b195b98c8dcda184c8d4d9083f88964fa9f3eaf95125f2a524dfc3b9cfc04f9e6433a2c6392124a594bb6dca44a0312c01e34867748714358306234ce81d15bb91b5867e0f7c013b87abfb9de074c5492dbea327c54b2c39d9a7d948bbd5f552c2784a503454fe2a107710642799a06002b3023082012f3081d5a003020102020900f338ad768db4186b300a06082a8648ce3d040302301d311b30190603550403131256616e616865696d72205341202864657629301e170d3235313233313233353530305a170d3238303130313030303030305a301d311b30190603550403131256616e616865696d722053412028646576293059301306072a8648ce3d020106082a8648ce3d030107034200043ecc9f693b9b37aea47b9ce69e53f64f43bf5c2c0ffceb1e5da5b2b6087f1f19ed165b08980e69e5dac5459dc4c22e879018cc8663a35d0b1edac72e2d04c19c300a06082a8648ce3d0403020349003046022100b4169d8dd6ba19e5c8a22ca765f6c86db5c5a11a9831c03e2f9c8de8f2eb36310221009db75427f8261de90df1aee43040bbea4f3b9559feaad4ddae7c798b0702c9502015a590c4df023082015b30820101a0030201020209009141a2d9034634a0300a06082a8648ce3d040302303331183016060355040a130f56616e616865696d72202864657629311730150603550403130e444556414e433030303030303031301e170d3235313233313233353530305a170d3238303130313030303030305a303331183016060355040a130f56616e616865696d72202864657629311730150603550403130e444556414e4330303030303030313059301306072a8648ce3d020106082a8648ce3d03010703420004eb6760397e7d8780967e5fd302976143da306b15a108873ddc77105ad15cff4d8f93a8a793af1722ad4229a305c2fbad0c0ed2715e5f2d1228f531c7d33e0bc8300a06082a8648ce3d0403020348003045022100c45d7e2f5f50b5b36ce50021d45f9c6c7988ac9324d9fcd3236772e33ca3d6800220018a609156652cc76164cdc35ad8c7df080a039d7aa1b016d60905d48b6e2826202b4b2190c2433e233bd0b1897de2704496c373eed4485bcfa85d4f87c798ab29c983aa27b53ad7ee2b8e459df534138d0f688b865c02b4b219904112549481a8452b58fbadb6d2c36325fa287380e230ad48062698bde3be87f54beca68c11a4ef4966321d16dffc9511cf7ae20dc3c625bc9874ccb8bf0608b45a802b4b21a04111155905390cc0c0c0c0c0c0c0c40",
+        "signature": "625803c690cee90e286b060c4699d03a2b77236b0cfc1ef802770f57f73bc0e98a925b7d464f8a965873b34fb29177abeaa584f094a068a9fc5420ee20c84f33"
+      }
+    },
+    {
+      "index": 5,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "PaymentDetailsReqType",
+        "frame": "01fe80010000017f8098020282c3034383c40451104111155905390cc0c0c0c0c0c0c0c45be04610402b6610402034006040204041201228345b2068c694060140c10550c919c7a08060460666230602c0c06aa0814261eacc2dcc2d0cad2dae44050c8caec52622e602a0c06aa0806261c888aac829c866060606060606062603c2e1a646a6264666264666a6a6060b42e1a647060626062606060606060b460666230602c0c06aa0814261eacc2dcc2d0cad2dae44050c8caec52622e602a0c06aa0806261c888aac829c86606060606060606260b260260c0e550c919c7a04020c10550c919c7a06020e06840009d6cec072fcfb0f012cfcbfa6052ec287b460d62b42110e7bb8ee20b5a2b9fe9b1f27514f275e2e455a8453460b85f75a181da4e2bcbe5a2451ea638fa67c179060140c10550c919c7a080604069000608a04420188bafc5ebea16b66d9ca0043a8bf38d8f311592649b3f9a646cee5c67947ad0004400314c122acca598ec2c99b86b5b18fbe1014073af543602dac120ba916dc504c400"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "PaymentDetailsResType",
+        "frame": "01fe8001000000258098020282c3034383c404512000408084888c9094989ca0a4a8acb0b4b8bc203cb5b28180"
+      }
+    },
+    {
+      "index": 6,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "AuthorizationReqType",
+        "frame": "01fe8001000001338098020282c3034383c4044a895a1d1d1c0e8bcbddddddcb9dcccb9bdc99cbd5148bd8d85b9bdb9a58d85b0b595e1a4bd0d5a1d1d1c0e8bcbddddddcb9dcccb9bdc99cbcc8c0c0c4bcc0d0bde1b5b191cda59cb5b5bdc9948d958d91cd84b5cda184c8d4d910311b4b218812b43a3a381d1797bbbbbb973b999737b93397aa2917b1b0b737b734b1b0b616b2bc3497a429687474703a2f2f7777772e77332e6f72672f323030312f30342f786d6c656e6323736861323536420479581ad0399d6f1aabcead4e055620210222ac24f6a4fe034445751b1497c971281976a7beda310f2423f29f6b7e063da13fecf6571912fae890f21eb27ca2d33fcb94809ed7989bba4787f3e2c53b9be0435dae20df1fb3cd3308673f42b5413f48000569643102040424446484a4c4e50525456585a5c5e0",
+        "signature": "cbb53df6d18879211f94fb5bf031ed09ff67b2b8c897d7448790f593e51699fe5ca404f6bcc4ddd23c3f9f1629dcdf021aed7106f8fd9e69984339fa15aa09fa"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "AuthorizationResType",
+        "frame": "01fe80010000000f8098020282c3034383c40450100000"
+      }
+    },
+    {
+      "index": 7,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "ChargeParameterDiscoveryReqType",
+        "frame": "01fe80010000001f8098020282c3034383c4045094423183c2ac040c409003030c0800c3006000"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "ChargeParameterDiscoveryResType",
+        "frame": "01fe8001000000258098020282c3034383c40450a00000000000240700c50a0560a80000006207300818604000"
+      }
+    },
+    {
+      "index": 8,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "PowerDeliveryReqType",
+        "frame": "01fe8001000000168098020282c3034383c4045150000000018a140ac2c0"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "PowerDeliveryResType",
+        "frame": "01fe8001000000118098020282c3034383c404516000000000"
+      }
+    },
+    {
+      "index": 9,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "ChargingStatusReqType",
+        "frame": "01fe80010000000d8098020282c3034383c40450b0"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "ChargingStatusResType",
+        "frame": "01fe80010000002e8098020282c3034383c40450c0002d1114a905090ca914c4000810ac829c549a620b8012203cb5b2818100000000"
+      }
+    },
+    {
+      "index": 10,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "MeteringReceiptReqType",
+        "frame": "01fe80010000013d8098020282c3034383c4044a895a1d1d1c0e8bcbddddddcb9dcccb9bdc99cbd5148bd8d85b9bdb9a58d85b0b595e1a4bd0d5a1d1d1c0e8bcbddddddcb9dcccb9bdc99cbcc8c0c0c4bcc0d0bde1b5b191cda59cb5b5bdc9948d958d91cd84b5cda184c8d4d910311b4b219012b43a3a381d1797bbbbbb973b999737b93397aa2917b1b0b737b734b1b0b616b2bc3497a429687474703a2f2f7777772e77332e6f72672f323030312f30342f786d6c656e632373686132353642037158aa93ccb3e030f89305db07163bd18c55fb69f7596ee0d1932dd0c3840a31281dc9d4bdd6119670ebf1571d4c9b6bd382077d54ebe2190636e68d5e81cacfcfcd1c341b4b7b4a852e6da03f1fd98a89bb11cf3cea08e3e9580e473cbb922529c83c05696432020282c3034383c4044000021590538a934c417002440796b6503000",
+        "signature": "ee4ea5eeb08cb3875f8ab8ea64db5e9c103beaa75f10c831b7346af40e567e7e68e1a0da5bda5429736d01f8fecc544dd88e79e750471f4ac07239e5dc91294e"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "MeteringReceiptResType",
+        "frame": "01fe8001000000118098020282c3034383c404510000000000"
+      }
+    },
+    {
+      "index": 11,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "ChargingStatusReqType",
+        "frame": "01fe80010000000d8098020282c3034383c40450b0"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "ChargingStatusResType",
+        "frame": "01fe80010000001d8098020282c3034383c40450c0002d1114a905090ca914c40018000000"
+      }
+    },
+    {
+      "index": 12,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "ChargingStatusReqType",
+        "frame": "01fe80010000000d8098020282c3034383c40450b0"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "ChargingStatusResType",
+        "frame": "01fe80010000001d8098020282c3034383c40450c0002d1114a905090ca914c40018000000"
+      }
+    },
+    {
+      "index": 13,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "PowerDeliveryReqType",
+        "frame": "01fe8001000000108098020282c3034383c4045151000600"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "PowerDeliveryResType",
+        "frame": "01fe8001000000118098020282c3034383c404516000000000"
+      }
+    },
+    {
+      "index": 14,
+      "request": {
+        "payloadType": "0x8001",
+        "message": "SessionStopReqType",
+        "frame": "01fe80010000000e8098020282c3034383c40451f000"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "SessionStopResType",
+        "frame": "01fe80010000000e8098020282c3034383c404520000"
+      }
+    }
+  ]
+}
