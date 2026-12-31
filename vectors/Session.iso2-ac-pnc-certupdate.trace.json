@@ -54,6 +54,19 @@
       "index": 3,
       "request": {
         "payloadType": "0x8001",
+        "message": "ServiceDetailReqType",
+        "frame": "01fe80010000000f8098020282c3034383c40451900800"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "ServiceDetailResType",
+        "frame": "01fe80010000003a8098020282c3034383c40451a0000800080953657276696365a0e496e7374616c6c6174696f6e100100953657276696365a08557064617465140"
+      }
+    },
+    {
+      "index": 4,
+      "request": {
+        "payloadType": "0x8001",
         "message": "PaymentServiceSelectionReqType",
         "frame": "01fe8001000000138098020282c3034383c4045130001200400210"
       },
@@ -64,7 +77,7 @@
       }
     },
     {
-      "index": 4,
+      "index": 5,
       "request": {
         "payloadType": "0x8001",
         "message": "CertificateUpdateReqType",
@@ -79,7 +92,7 @@
       }
     },
     {
-      "index": 5,
+      "index": 6,
       "request": {
         "payloadType": "0x8001",
         "message": "PaymentDetailsReqType",
@@ -92,7 +105,7 @@
       }
     },
     {
-      "index": 6,
+      "index": 7,
       "request": {
         "payloadType": "0x8001",
         "message": "AuthorizationReqType",
@@ -106,7 +119,7 @@
       }
     },
     {
-      "index": 7,
+      "index": 8,
       "request": {
         "payloadType": "0x8001",
         "message": "ChargeParameterDiscoveryReqType",
@@ -119,7 +132,7 @@
       }
     },
     {
-      "index": 8,
+      "index": 9,
       "request": {
         "payloadType": "0x8001",
         "message": "PowerDeliveryReqType",
@@ -132,7 +145,7 @@
       }
     },
     {
-      "index": 9,
+      "index": 10,
       "request": {
         "payloadType": "0x8001",
         "message": "ChargingStatusReqType",
@@ -145,7 +158,7 @@
       }
     },
     {
-      "index": 10,
+      "index": 11,
       "request": {
         "payloadType": "0x8001",
         "message": "MeteringReceiptReqType",
@@ -156,19 +169,6 @@
         "payloadType": "0x8001",
         "message": "MeteringReceiptResType",
         "frame": "01fe8001000000118098020282c3034383c404510000000000"
-      }
-    },
-    {
-      "index": 11,
-      "request": {
-        "payloadType": "0x8001",
-        "message": "ChargingStatusReqType",
-        "frame": "01fe80010000000d8098020282c3034383c40450b0"
-      },
-      "response": {
-        "payloadType": "0x8001",
-        "message": "ChargingStatusResType",
-        "frame": "01fe80010000001d8098020282c3034383c40450c0002d1114a905090ca914c40018000000"
       }
     },
     {
@@ -188,6 +188,19 @@
       "index": 13,
       "request": {
         "payloadType": "0x8001",
+        "message": "ChargingStatusReqType",
+        "frame": "01fe80010000000d8098020282c3034383c40450b0"
+      },
+      "response": {
+        "payloadType": "0x8001",
+        "message": "ChargingStatusResType",
+        "frame": "01fe80010000001d8098020282c3034383c40450c0002d1114a905090ca914c40018000000"
+      }
+    },
+    {
+      "index": 14,
+      "request": {
+        "payloadType": "0x8001",
         "message": "PowerDeliveryReqType",
         "frame": "01fe8001000000108098020282c3034383c4045151000600"
       },
@@ -198,7 +211,7 @@
       }
     },
     {
-      "index": 14,
+      "index": 15,
       "request": {
         "payloadType": "0x8001",
         "message": "SessionStopReqType",

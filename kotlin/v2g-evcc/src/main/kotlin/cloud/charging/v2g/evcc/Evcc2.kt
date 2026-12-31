@@ -124,6 +124,11 @@ class Evcc2(
      *  advertises set 1 alone — see C#'s `Evcc2.CertificateParameterSetId` for the whole story. */
     var certificateParameterSetId: Short? = null
 
+    /** The parameter sets the station named for its certificate service, or null if this car did not
+     *  ask: it wants no contract, or was offered no way to pay by one or to have one issued. */
+    var certificateParameterSetsOffered: List<Short>? = null
+        private set
+
     /** The contract certificate (DER) the provisioning exchange installed, once one has arrived. */
     var installedContractCertificate: ByteArray? = null
         private set
@@ -232,31 +237,18 @@ class Evcc2(
         // 2026-08-03 (the schema makes ChargeService mandatory, so unlike C# there is no null case).
         val chargeServiceId = discovery.chargeService.serviceID
 
-        // Contract provisioning is a value-added service in -2: it has to be *found* in the station's
-        // ServiceList and then selected by id, where -20 needs only a flag in AuthorizationSetupRes.
         val provisioning = certInstallRequest
-        val offeredService = provisioning?.let {
-            discovery.serviceList?.service?.firstOrNull {
-                it.serviceCategory == ServiceCategory.ContractCertificate
-            }
-        }
+        val certificateService = provisioning?.let { askForCertificateService(it, discovery) }
 
         // Plug & Charge only if we have credentials, or can get them here, AND the station offers it;
         // otherwise EIM.
         credentials = pnc
-        val paymentOption = selectPaymentOption(discovery, canProvision = offeredService != null)
+        val paymentOption = selectPaymentOption(discovery, canProvision = certificateService != null)
         val contract = paymentOption == PaymentOption.Contract
 
-        // Only a session that pays by contract installs one: after an external payment the next request
-        // is AuthorizationReq and nothing else ([V2G2-551]).
-        val certificateService = if (contract) offeredService else null
-
         val selected = mutableListOf(SelectedServiceType(chargeServiceId, parameterSetID = null))
-        if (certificateService != null && provisioning != null)
-            selected += SelectedServiceType(
-                certificateService.serviceID,
-                certificateParameterSetId
-                    ?: if (provisioning.action == Iso2CertificateAction.Update) 2 else 1)
+        if (certificateService != null)
+            selected += certificateService
 
         send<PaymentServiceSelectionResType>(PaymentServiceSelectionReqType(
             paymentOption,
@@ -724,6 +716,40 @@ class Evcc2(
             "ServiceDiscovery: the station offers no ${if (mode == PowerMode.Dc) "DC" else "AC"} " +
             "energy transfer mode (offered: " +
             (if (offered.isEmpty()) "none" else offered.joinToString(", ")) + ").")
+    }
+
+
+    /**
+     * The certificate service as this car is going to select it, or null if it is to do without.
+     *
+     * Contract provisioning is a value-added service in -2: it is found in the station's ServiceList,
+     * where -20 needs only a flag in AuthorizationSetupRes. What it does is in its parameter sets, 1 to
+     * install and 2 to update, and the station has to be asked for them before one can be selected
+     * ([V2G2-422], [V2G2-489], [V2G2-432]). A station that does not name the set is not asked for the
+     * contract ([V2G2-496], [V2G2-497]). Until 2026-12-31 this car took the set for granted.
+     *
+     * Only a session that pays by contract installs one, so without that option there is nothing to ask:
+     * after an external payment the next request is AuthorizationReq ([V2G2-551]).
+     */
+    private fun askForCertificateService(request: Iso2CertInstallOptions,
+                                         discovery: ServiceDiscoveryResType): SelectedServiceType? {
+
+        if (PaymentOption.Contract !in discovery.paymentOptionList.paymentOption)
+            return null
+
+        val service = discovery.serviceList?.service?.firstOrNull {
+            it.serviceCategory == ServiceCategory.ContractCertificate
+        } ?: return null
+
+        val details = send<ServiceDetailResType>(ServiceDetailReqType(service.serviceID))
+        val offered = details.serviceParameterList?.parameterSet.orEmpty().map { it.parameterSetID }
+        certificateParameterSetsOffered = offered
+
+        certificateParameterSetId?.let { return SelectedServiceType(service.serviceID, it) }
+
+        val wanted: Short = if (request.action == Iso2CertificateAction.Update) 2 else 1
+        return if (wanted in offered) SelectedServiceType(service.serviceID, wanted) else null
+
     }
 
 

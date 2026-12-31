@@ -106,6 +106,10 @@ public final class Evcc2 {
     /// advertises set 1 alone — see C#'s `Evcc2.CertificateParameterSetId` for the whole story.
     public var certificateParameterSetId: Int16?
 
+    /// The parameter sets the station named for its certificate service, or nil if this car did not
+    /// ask: it wants no contract, or was offered no way to pay by one or to have one issued.
+    public private(set) var certificateParameterSetsOffered: [Int16]?
+
     /// The contract certificate (DER) the provisioning exchange installed, once one has arrived.
     public private(set) var installedContractCertificate: [UInt8]?
 
@@ -212,29 +216,19 @@ public final class Evcc2 {
         // 2026-08-03 (the schema makes ChargeService mandatory, so unlike C# there is no nil case).
         let chargeServiceId = discovery.chargeService.serviceID
 
-        // Contract provisioning is a value-added service in -2: it has to be *found* in the station's
-        // ServiceList and then selected by id, where -20 needs only a flag in AuthorizationSetupRes.
-        let offeredService = certInstallRequest == nil
-            ? nil
-            : discovery.serviceList?.service.first { $0.serviceCategory == .ContractCertificate }
+        var certificateService: SelectedServiceType?
+        if let request = certInstallRequest {
+            certificateService = try askForCertificateService(request, discovery)
+        }
 
         // Plug & Charge only if we have credentials, or can get them here, AND the station offers it;
         // otherwise EIM.
         credentials = pnc
-        let paymentOption = try selectPaymentOption(discovery, canProvision: offeredService != nil)
+        let paymentOption = try selectPaymentOption(discovery, canProvision: certificateService != nil)
         let contract = paymentOption == .Contract
 
-        // Only a session that pays by contract installs one: after an external payment the next request
-        // is AuthorizationReq and nothing else ([V2G2-551]).
-        let certificateService = contract ? offeredService : nil
-
         var selected = [SelectedServiceType(serviceID: chargeServiceId)]
-        if let certificateService, let request = certInstallRequest {
-            selected.append(SelectedServiceType(
-                serviceID: certificateService.serviceID,
-                parameterSetID: certificateParameterSetId
-                    ?? (request.action == .update ? 2 : 1)))
-        }
+        if let certificateService { selected.append(certificateService) }
 
         let _: PaymentServiceSelectionResType = try send(PaymentServiceSelectionReqType(
             selectedPaymentOption: paymentOption,
@@ -694,6 +688,38 @@ public final class Evcc2 {
             "ServiceDiscovery: the station offers no \(mode == .dc ? "DC" : "AC") energy transfer "
           + "mode (offered: "
           + (offered.isEmpty ? "none" : offered.map { "\($0)" }.joined(separator: ", ")) + ").")
+    }
+
+
+    /// The certificate service as this car is going to select it, or nil if it is to do without.
+    ///
+    /// Contract provisioning is a value-added service in -2: it is found in the station's ServiceList,
+    /// where -20 needs only a flag in AuthorizationSetupRes. What it does is in its parameter sets, 1 to
+    /// install and 2 to update, and the station has to be asked for them before one can be selected
+    /// ([V2G2-422], [V2G2-489], [V2G2-432]). A station that does not name the set is not asked for the
+    /// contract ([V2G2-496], [V2G2-497]). Until 2026-12-31 this car took the set for granted.
+    ///
+    /// Only a session that pays by contract installs one, so without that option there is nothing to
+    /// ask: after an external payment the next request is AuthorizationReq ([V2G2-551]).
+    private func askForCertificateService(_ request: Iso2CertInstallOptions,
+                                          _ discovery: ServiceDiscoveryResType) throws -> SelectedServiceType? {
+
+        guard discovery.paymentOptionList.paymentOption.contains(.Contract),
+              let service = discovery.serviceList?.service.first(where: { $0.serviceCategory == .ContractCertificate })
+        else { return nil }
+
+        let details: ServiceDetailResType = try send(ServiceDetailReqType(serviceID: service.serviceID))
+        let offered = (details.serviceParameterList?.parameterSet ?? []).map { $0.parameterSetID }
+        certificateParameterSetsOffered = offered
+
+        if let named = certificateParameterSetId {
+            return SelectedServiceType(serviceID: service.serviceID, parameterSetID: named)
+        }
+
+        let wanted: Int16 = request.action == .update ? 2 : 1
+        return offered.contains(wanted)
+            ? SelectedServiceType(serviceID: service.serviceID, parameterSetID: wanted)
+            : nil
     }
 
 

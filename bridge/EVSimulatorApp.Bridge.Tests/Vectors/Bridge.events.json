@@ -4812,6 +4812,82 @@
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
+        "messageName": "ServiceDetailReqType",
+        "exi": "01fe80010000000f8098020282c3034383c40451900800",
+        "json": {
+          "@context": "urn:iso:15118:2:2013:MsgDef",
+          "@type": "V2G_Message",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011"
+          },
+          "body": {
+            "@type": "BodyType",
+            "bodyElement": {
+              "@type": "ServiceDetailReqType",
+              "serviceID": 2
+            }
+          }
+        }
+      },
+      {
+        "seq": 8,
+        "atMillis": 9,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8001",
+        "messageName": "ServiceDetailResType",
+        "exi": "01fe80010000003a8098020282c3034383c40451a0000800080953657276696365a0e496e7374616c6c6174696f6e100100953657276696365a08557064617465140",
+        "json": {
+          "@context": "urn:iso:15118:2:2013:MsgDef",
+          "@type": "V2G_Message",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011"
+          },
+          "body": {
+            "@type": "BodyType",
+            "bodyElement": {
+              "@type": "ServiceDetailResType",
+              "responseCode": "OK",
+              "serviceID": 2,
+              "serviceParameterList": {
+                "@type": "ServiceParameterListType",
+                "parameterSet": [
+                  {
+                    "@type": "ParameterSetType",
+                    "parameterSetID": 1,
+                    "parameter": [
+                      {
+                        "@type": "ParameterType",
+                        "name": "Service",
+                        "stringValue": "Installation"
+                      }
+                    ]
+                  },
+                  {
+                    "@type": "ParameterSetType",
+                    "parameterSetID": 2,
+                    "parameter": [
+                      {
+                        "@type": "ParameterType",
+                        "name": "Service",
+                        "stringValue": "Update"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "seq": 9,
+        "atMillis": 10,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8001",
         "messageName": "PaymentServiceSelectionReqType",
         "exi": "01fe8001000000138098020282c3034383c4045130001200400110",
         "json": {
@@ -4845,8 +4921,8 @@
         }
       },
       {
-        "seq": 8,
-        "atMillis": 9,
+        "seq": 10,
+        "atMillis": 11,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -4869,8 +4945,8 @@
         }
       },
       {
-        "seq": 9,
-        "atMillis": 10,
+        "seq": 11,
+        "atMillis": 12,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -4942,8 +5018,8 @@
         }
       },
       {
-        "seq": 10,
-        "atMillis": 11,
+        "seq": 12,
+        "atMillis": 13,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -5082,8 +5158,8 @@
         }
       },
       {
-        "seq": 11,
-        "atMillis": 12,
+        "seq": 13,
+        "atMillis": 14,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -5110,8 +5186,8 @@
         }
       },
       {
-        "seq": 12,
-        "atMillis": 13,
+        "seq": 14,
+        "atMillis": 15,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -5136,8 +5212,8 @@
         }
       },
       {
-        "seq": 13,
-        "atMillis": 14,
+        "seq": 15,
+        "atMillis": 16,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -5199,8 +5275,8 @@
         }
       },
       {
-        "seq": 14,
-        "atMillis": 15,
+        "seq": 16,
+        "atMillis": 17,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -5224,8 +5300,8 @@
         }
       },
       {
-        "seq": 15,
-        "atMillis": 16,
+        "seq": 17,
+        "atMillis": 18,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -5275,8 +5351,8 @@
         }
       },
       {
-        "seq": 16,
-        "atMillis": 17,
+        "seq": 18,
+        "atMillis": 19,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -5349,8 +5425,8 @@
         }
       },
       {
-        "seq": 17,
-        "atMillis": 18,
+        "seq": 19,
+        "atMillis": 20,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -5389,8 +5465,8 @@
         }
       },
       {
-        "seq": 18,
-        "atMillis": 19,
+        "seq": 20,
+        "atMillis": 21,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -5419,8 +5495,8 @@
         }
       },
       {
-        "seq": 19,
-        "atMillis": 20,
+        "seq": 21,
+        "atMillis": 22,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -5442,8 +5518,8 @@
         }
       },
       {
-        "seq": 20,
-        "atMillis": 21,
+        "seq": 22,
+        "atMillis": 23,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -5481,8 +5557,8 @@
         }
       },
       {
-        "seq": 21,
-        "atMillis": 22,
+        "seq": 23,
+        "atMillis": 24,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -5551,8 +5627,8 @@
         }
       },
       {
-        "seq": 22,
-        "atMillis": 23,
+        "seq": 24,
+        "atMillis": 25,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -5571,61 +5647,6 @@
               "@type": "MeteringReceiptResType",
               "responseCode": "OK",
               "evseStatus": {
-                "@type": "AC_EVSEStatusType",
-                "notificationMaxDelay": 0,
-                "evseNotification": "None",
-                "rcd": false
-              }
-            }
-          }
-        }
-      },
-      {
-        "seq": 23,
-        "atMillis": 24,
-        "kind": "message",
-        "direction": "out",
-        "payloadType": "0x8001",
-        "messageName": "ChargingStatusReqType",
-        "exi": "01fe80010000000d8098020282c3034383c40450b0",
-        "json": {
-          "@context": "urn:iso:15118:2:2013:MsgDef",
-          "@type": "V2G_Message",
-          "header": {
-            "@type": "MessageHeaderType",
-            "sessionID": "0a0b0c0d0e0f1011"
-          },
-          "body": {
-            "@type": "BodyType",
-            "bodyElement": {
-              "@type": "ChargingStatusReqType"
-            }
-          }
-        }
-      },
-      {
-        "seq": 24,
-        "atMillis": 25,
-        "kind": "message",
-        "direction": "in",
-        "payloadType": "0x8001",
-        "messageName": "ChargingStatusResType",
-        "exi": "01fe80010000001d8098020282c3034383c40450c0002d1114a905090ca914c40018000000",
-        "json": {
-          "@context": "urn:iso:15118:2:2013:MsgDef",
-          "@type": "V2G_Message",
-          "header": {
-            "@type": "MessageHeaderType",
-            "sessionID": "0a0b0c0d0e0f1011"
-          },
-          "body": {
-            "@type": "BodyType",
-            "bodyElement": {
-              "@type": "ChargingStatusResType",
-              "responseCode": "OK",
-              "evseid": "DE*ABC*E1",
-              "saScheduleTupleID": 1,
-              "ac_EVSEStatus": {
                 "@type": "AC_EVSEStatusType",
                 "notificationMaxDelay": 0,
                 "evseNotification": "None",
@@ -5696,6 +5717,61 @@
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
+        "messageName": "ChargingStatusReqType",
+        "exi": "01fe80010000000d8098020282c3034383c40450b0",
+        "json": {
+          "@context": "urn:iso:15118:2:2013:MsgDef",
+          "@type": "V2G_Message",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011"
+          },
+          "body": {
+            "@type": "BodyType",
+            "bodyElement": {
+              "@type": "ChargingStatusReqType"
+            }
+          }
+        }
+      },
+      {
+        "seq": 28,
+        "atMillis": 29,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8001",
+        "messageName": "ChargingStatusResType",
+        "exi": "01fe80010000001d8098020282c3034383c40450c0002d1114a905090ca914c40018000000",
+        "json": {
+          "@context": "urn:iso:15118:2:2013:MsgDef",
+          "@type": "V2G_Message",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011"
+          },
+          "body": {
+            "@type": "BodyType",
+            "bodyElement": {
+              "@type": "ChargingStatusResType",
+              "responseCode": "OK",
+              "evseid": "DE*ABC*E1",
+              "saScheduleTupleID": 1,
+              "ac_EVSEStatus": {
+                "@type": "AC_EVSEStatusType",
+                "notificationMaxDelay": 0,
+                "evseNotification": "None",
+                "rcd": false
+              }
+            }
+          }
+        }
+      },
+      {
+        "seq": 29,
+        "atMillis": 30,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8001",
         "messageName": "PowerDeliveryReqType",
         "exi": "01fe8001000000108098020282c3034383c4045151000600",
         "json": {
@@ -5716,8 +5792,8 @@
         }
       },
       {
-        "seq": 28,
-        "atMillis": 29,
+        "seq": 30,
+        "atMillis": 31,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -5746,8 +5822,8 @@
         }
       },
       {
-        "seq": 29,
-        "atMillis": 30,
+        "seq": 31,
+        "atMillis": 32,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -5770,8 +5846,8 @@
         }
       },
       {
-        "seq": 30,
-        "atMillis": 31,
+        "seq": 32,
+        "atMillis": 33,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -5794,10 +5870,10 @@
         }
       },
       {
-        "seq": 31,
-        "atMillis": 32,
+        "seq": 33,
+        "atMillis": 34,
         "kind": "sessionFinished",
-        "exchanges": 15,
+        "exchanges": 16,
         "outcome": "completed"
       }
     ],
@@ -5983,6 +6059,82 @@
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
+        "messageName": "ServiceDetailReqType",
+        "exi": "01fe80010000000f8098020282c3034383c40451900800",
+        "json": {
+          "@context": "urn:iso:15118:2:2013:MsgDef",
+          "@type": "V2G_Message",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011"
+          },
+          "body": {
+            "@type": "BodyType",
+            "bodyElement": {
+              "@type": "ServiceDetailReqType",
+              "serviceID": 2
+            }
+          }
+        }
+      },
+      {
+        "seq": 8,
+        "atMillis": 9,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8001",
+        "messageName": "ServiceDetailResType",
+        "exi": "01fe80010000003a8098020282c3034383c40451a0000800080953657276696365a0e496e7374616c6c6174696f6e100100953657276696365a08557064617465140",
+        "json": {
+          "@context": "urn:iso:15118:2:2013:MsgDef",
+          "@type": "V2G_Message",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011"
+          },
+          "body": {
+            "@type": "BodyType",
+            "bodyElement": {
+              "@type": "ServiceDetailResType",
+              "responseCode": "OK",
+              "serviceID": 2,
+              "serviceParameterList": {
+                "@type": "ServiceParameterListType",
+                "parameterSet": [
+                  {
+                    "@type": "ParameterSetType",
+                    "parameterSetID": 1,
+                    "parameter": [
+                      {
+                        "@type": "ParameterType",
+                        "name": "Service",
+                        "stringValue": "Installation"
+                      }
+                    ]
+                  },
+                  {
+                    "@type": "ParameterSetType",
+                    "parameterSetID": 2,
+                    "parameter": [
+                      {
+                        "@type": "ParameterType",
+                        "name": "Service",
+                        "stringValue": "Update"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "seq": 9,
+        "atMillis": 10,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8001",
         "messageName": "PaymentServiceSelectionReqType",
         "exi": "01fe8001000000138098020282c3034383c4045130001200400210",
         "json": {
@@ -6016,8 +6168,8 @@
         }
       },
       {
-        "seq": 8,
-        "atMillis": 9,
+        "seq": 10,
+        "atMillis": 11,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -6040,8 +6192,8 @@
         }
       },
       {
-        "seq": 9,
-        "atMillis": 10,
+        "seq": 11,
+        "atMillis": 12,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -6117,8 +6269,8 @@
         }
       },
       {
-        "seq": 10,
-        "atMillis": 11,
+        "seq": 12,
+        "atMillis": 13,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -6257,8 +6409,8 @@
         }
       },
       {
-        "seq": 11,
-        "atMillis": 12,
+        "seq": 13,
+        "atMillis": 14,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -6285,8 +6437,8 @@
         }
       },
       {
-        "seq": 12,
-        "atMillis": 13,
+        "seq": 14,
+        "atMillis": 15,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -6311,8 +6463,8 @@
         }
       },
       {
-        "seq": 13,
-        "atMillis": 14,
+        "seq": 15,
+        "atMillis": 16,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -6374,8 +6526,8 @@
         }
       },
       {
-        "seq": 14,
-        "atMillis": 15,
+        "seq": 16,
+        "atMillis": 17,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -6399,8 +6551,8 @@
         }
       },
       {
-        "seq": 15,
-        "atMillis": 16,
+        "seq": 17,
+        "atMillis": 18,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -6450,8 +6602,8 @@
         }
       },
       {
-        "seq": 16,
-        "atMillis": 17,
+        "seq": 18,
+        "atMillis": 19,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -6524,8 +6676,8 @@
         }
       },
       {
-        "seq": 17,
-        "atMillis": 18,
+        "seq": 19,
+        "atMillis": 20,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -6564,8 +6716,8 @@
         }
       },
       {
-        "seq": 18,
-        "atMillis": 19,
+        "seq": 20,
+        "atMillis": 21,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -6594,8 +6746,8 @@
         }
       },
       {
-        "seq": 19,
-        "atMillis": 20,
+        "seq": 21,
+        "atMillis": 22,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -6617,8 +6769,8 @@
         }
       },
       {
-        "seq": 20,
-        "atMillis": 21,
+        "seq": 22,
+        "atMillis": 23,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -6656,8 +6808,8 @@
         }
       },
       {
-        "seq": 21,
-        "atMillis": 22,
+        "seq": 23,
+        "atMillis": 24,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -6726,8 +6878,8 @@
         }
       },
       {
-        "seq": 22,
-        "atMillis": 23,
+        "seq": 24,
+        "atMillis": 25,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -6746,61 +6898,6 @@
               "@type": "MeteringReceiptResType",
               "responseCode": "OK",
               "evseStatus": {
-                "@type": "AC_EVSEStatusType",
-                "notificationMaxDelay": 0,
-                "evseNotification": "None",
-                "rcd": false
-              }
-            }
-          }
-        }
-      },
-      {
-        "seq": 23,
-        "atMillis": 24,
-        "kind": "message",
-        "direction": "out",
-        "payloadType": "0x8001",
-        "messageName": "ChargingStatusReqType",
-        "exi": "01fe80010000000d8098020282c3034383c40450b0",
-        "json": {
-          "@context": "urn:iso:15118:2:2013:MsgDef",
-          "@type": "V2G_Message",
-          "header": {
-            "@type": "MessageHeaderType",
-            "sessionID": "0a0b0c0d0e0f1011"
-          },
-          "body": {
-            "@type": "BodyType",
-            "bodyElement": {
-              "@type": "ChargingStatusReqType"
-            }
-          }
-        }
-      },
-      {
-        "seq": 24,
-        "atMillis": 25,
-        "kind": "message",
-        "direction": "in",
-        "payloadType": "0x8001",
-        "messageName": "ChargingStatusResType",
-        "exi": "01fe80010000001d8098020282c3034383c40450c0002d1114a905090ca914c40018000000",
-        "json": {
-          "@context": "urn:iso:15118:2:2013:MsgDef",
-          "@type": "V2G_Message",
-          "header": {
-            "@type": "MessageHeaderType",
-            "sessionID": "0a0b0c0d0e0f1011"
-          },
-          "body": {
-            "@type": "BodyType",
-            "bodyElement": {
-              "@type": "ChargingStatusResType",
-              "responseCode": "OK",
-              "evseid": "DE*ABC*E1",
-              "saScheduleTupleID": 1,
-              "ac_EVSEStatus": {
                 "@type": "AC_EVSEStatusType",
                 "notificationMaxDelay": 0,
                 "evseNotification": "None",
@@ -6871,6 +6968,61 @@
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
+        "messageName": "ChargingStatusReqType",
+        "exi": "01fe80010000000d8098020282c3034383c40450b0",
+        "json": {
+          "@context": "urn:iso:15118:2:2013:MsgDef",
+          "@type": "V2G_Message",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011"
+          },
+          "body": {
+            "@type": "BodyType",
+            "bodyElement": {
+              "@type": "ChargingStatusReqType"
+            }
+          }
+        }
+      },
+      {
+        "seq": 28,
+        "atMillis": 29,
+        "kind": "message",
+        "direction": "in",
+        "payloadType": "0x8001",
+        "messageName": "ChargingStatusResType",
+        "exi": "01fe80010000001d8098020282c3034383c40450c0002d1114a905090ca914c40018000000",
+        "json": {
+          "@context": "urn:iso:15118:2:2013:MsgDef",
+          "@type": "V2G_Message",
+          "header": {
+            "@type": "MessageHeaderType",
+            "sessionID": "0a0b0c0d0e0f1011"
+          },
+          "body": {
+            "@type": "BodyType",
+            "bodyElement": {
+              "@type": "ChargingStatusResType",
+              "responseCode": "OK",
+              "evseid": "DE*ABC*E1",
+              "saScheduleTupleID": 1,
+              "ac_EVSEStatus": {
+                "@type": "AC_EVSEStatusType",
+                "notificationMaxDelay": 0,
+                "evseNotification": "None",
+                "rcd": false
+              }
+            }
+          }
+        }
+      },
+      {
+        "seq": 29,
+        "atMillis": 30,
+        "kind": "message",
+        "direction": "out",
+        "payloadType": "0x8001",
         "messageName": "PowerDeliveryReqType",
         "exi": "01fe8001000000108098020282c3034383c4045151000600",
         "json": {
@@ -6891,8 +7043,8 @@
         }
       },
       {
-        "seq": 28,
-        "atMillis": 29,
+        "seq": 30,
+        "atMillis": 31,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -6921,8 +7073,8 @@
         }
       },
       {
-        "seq": 29,
-        "atMillis": 30,
+        "seq": 31,
+        "atMillis": 32,
         "kind": "message",
         "direction": "out",
         "payloadType": "0x8001",
@@ -6945,8 +7097,8 @@
         }
       },
       {
-        "seq": 30,
-        "atMillis": 31,
+        "seq": 32,
+        "atMillis": 33,
         "kind": "message",
         "direction": "in",
         "payloadType": "0x8001",
@@ -6969,10 +7121,10 @@
         }
       },
       {
-        "seq": 31,
-        "atMillis": 32,
+        "seq": 33,
+        "atMillis": 34,
         "kind": "sessionFinished",
-        "exchanges": 15,
+        "exchanges": 16,
         "outcome": "completed"
       }
     ],

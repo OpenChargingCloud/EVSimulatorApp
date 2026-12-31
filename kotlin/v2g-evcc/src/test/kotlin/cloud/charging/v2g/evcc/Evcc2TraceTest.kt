@@ -496,6 +496,8 @@ class Evcc2TraceTest {
                 "$name: the contract is presented right after it was installed ([V2G2-500], [V2G2-501])")
 
             assertTrue(provisioning > 0, "$name records no provisioning request")
+            assertEquals("ServiceDetailReqType", messages[selection - 1],
+                "$name: a service is asked about before it is selected ([V2G2-422])")
             assertTrue(selection < provisioning,
                 "$name: -2 provisioning is a service that has to be selected before it is used")
             assertTrue(provisioning < authorization, name)

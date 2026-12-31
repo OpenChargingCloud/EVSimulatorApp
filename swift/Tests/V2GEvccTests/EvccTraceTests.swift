@@ -687,6 +687,8 @@ final class EvccTraceTests: XCTestCase {
             let selection    = try XCTUnwrap(messages.firstIndex(of: "PaymentServiceSelectionReqType"), name)
             let authorization = try XCTUnwrap(messages.firstIndex(of: "AuthorizationReqType"), name)
 
+            XCTAssertEqual(messages[selection - 1], "ServiceDetailReqType",
+                "\(name): a service is asked about before it is selected ([V2G2-422])")
             XCTAssertLessThan(selection, provisioning,
                 "\(name): -2 provisioning is a service that has to be selected before it is used")
             XCTAssertLessThan(provisioning, authorization, name)
