@@ -600,7 +600,7 @@ final class EvccTraceTests: XCTestCase {
     /// parameter set 1, and the signed request goes out before PaymentDetails.
     func testAcIso2CertificateInstallationMatchesTheRecording() throws {
 
-        let trace  = try SessionTrace.load("iso2-ac-eim-certinstall")
+        let trace  = try SessionTrace.load("iso2-ac-pnc-certinstall")
         let replay = TraceReplay(trace)
         let stream = V2GTPStream(replay)
 
@@ -620,13 +620,17 @@ final class EvccTraceTests: XCTestCase {
             "§7.9.2.4.2 signs four elements; a different count means a different message was judged")
         XCTAssertTrue(evcc.installedContractSignatureOk,
             "the recorded response is soundly signed, so a false here is this port's verdict failing")
+
+        // And the car paid with it: the replay has compared the certificate in PaymentDetails and
+        // verified the signatures after it with the key of the contract the recorded station issued.
+        XCTAssertEqual(evcc.authorizationMode, "pnc-signed")
     }
 
     /// -2 renewal: the same shape with the expiring contract in place of the OEM certificate, and
     /// parameter set 2. A port that handled only the installation message stops at the response.
     func testAcIso2CertificateUpdateMatchesTheRecording() throws {
 
-        let trace  = try SessionTrace.load("iso2-ac-eim-certupdate")
+        let trace  = try SessionTrace.load("iso2-ac-pnc-certupdate")
         let replay = TraceReplay(trace)
         let stream = V2GTPStream(replay)
 
@@ -642,6 +646,7 @@ final class EvccTraceTests: XCTestCase {
         // the eMAID that came back.
         XCTAssertEqual(evcc.installedEmaid, "DEVANC00000009")
         XCTAssertTrue(evcc.installedContractSignatureOk)
+        XCTAssertEqual(evcc.authorizationMode, "pnc-signed")
     }
 
     /// -20 installation: no service to discover, one signed element instead of four, a P-521 key —
@@ -676,15 +681,19 @@ final class EvccTraceTests: XCTestCase {
     /// moved the exchange fails here with a sentence rather than with a hex diff.
     func testProvisioningSitsWhereEachProtocolPutsIt() throws {
 
-        for name in ["iso2-ac-eim-certinstall", "iso2-ac-eim-certupdate"] {
+        for name in ["iso2-ac-pnc-certinstall", "iso2-ac-pnc-certupdate"] {
             let messages = try SessionTrace.load(name).exchanges.map { $0.request.message }
             let provisioning = try XCTUnwrap(messages.firstIndex { $0.hasPrefix("Certificate") }, name)
             let selection    = try XCTUnwrap(messages.firstIndex(of: "PaymentServiceSelectionReqType"), name)
             let authorization = try XCTUnwrap(messages.firstIndex(of: "AuthorizationReqType"), name)
 
+            XCTAssertEqual(messages[selection - 1], "ServiceDetailReqType",
+                "\(name): a service is asked about before it is selected ([V2G2-422])")
             XCTAssertLessThan(selection, provisioning,
                 "\(name): -2 provisioning is a service that has to be selected before it is used")
             XCTAssertLessThan(provisioning, authorization, name)
+            XCTAssertEqual(messages[provisioning + 1], "PaymentDetailsReqType",
+                "\(name): the contract is presented right after it was installed ([V2G2-500], [V2G2-501])")
         }
 
         let messages = try SessionTrace.load("iso20-dc-eim-certinstall").exchanges.map { $0.request.message }
@@ -1202,7 +1211,7 @@ final class EvccTraceTests: XCTestCase {
         // this also holds the two fragment encoders to each other.
         for name in ["iso2-ac-pnc", "iso2-ac-pnc-meter", "iso2-ac-pnc-norecord", "iso2-ac-pnc-meter-norecord", "iso20-dc-pnc",
                      "iso20-dc-pnc-meterconfirm",
-                     "iso2-ac-eim-certinstall", "iso2-ac-eim-certupdate", "iso20-dc-eim-certinstall"] {
+                     "iso2-ac-pnc-certinstall", "iso2-ac-pnc-certupdate", "iso20-dc-eim-certinstall"] {
 
             let trace   = try SessionTrace.load(name)
             let signing = try XCTUnwrap(trace.signingKey)
@@ -1213,7 +1222,20 @@ final class EvccTraceTests: XCTestCase {
             // The curve comes from the trace. A contract key is P-256; a -20 OEM provisioning key is
             // P-521, and reading its 66-byte coordinates as 32-byte ones would report a perfectly
             // good signature as invalid.
+            //
+            // From the frame that issued a contract on, the car signs with that contract.
+            let issued = trace.exchanges.lazy.compactMap { exchange in
+                SignedFrame.issuedContractKey(exchange.response).map { (index: exchange.index, key: $0) }
+            }.first
+
             for exchange in signed {
+                if let issued, exchange.index > issued.index {
+                    XCTAssertTrue(SignedFrame.verifies(exchange.request.bytes, with: issued.key),
+                        "\(name) exchange \(exchange.index) (\(exchange.request.message)): the recorded " +
+                        "signature does not verify with the contract the recorded station issued.")
+                    continue
+                }
+
                 let verified = signing.curve == "P-521"
                     ? SignedFrame.verifies(exchange.request.bytes,
                                            with: try SignedFrame.publicKey521(x: signing.x, y: signing.y))

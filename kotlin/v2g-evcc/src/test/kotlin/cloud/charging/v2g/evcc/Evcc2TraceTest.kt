@@ -313,7 +313,7 @@ class Evcc2TraceTest {
         // this also holds the two fragment encoders to each other.
         for (name in listOf("iso2-ac-pnc", "iso2-ac-pnc-meter", "iso2-ac-pnc-norecord", "iso2-ac-pnc-meter-norecord",
                             "iso20-dc-pnc", "iso20-dc-pnc-meterconfirm",
-                            "iso2-ac-eim-certinstall", "iso2-ac-eim-certupdate",
+                            "iso2-ac-pnc-certinstall", "iso2-ac-pnc-certupdate",
                             "iso20-dc-eim-certinstall")) {
 
             val trace = SessionTrace.load(name)
@@ -326,8 +326,14 @@ class Evcc2TraceTest {
 
             assertTrue(signed.isNotEmpty(), "$name records no signed request")
 
+            // From the frame that issued a contract on, the car signs with that contract.
+            val issued = trace.exchanges.firstNotNullOfOrNull { exchange ->
+                SignedFrame.issuedContractKey(exchange.response)?.let { exchange.index to it }
+            }
+
             for (exchange in signed)
-                assertTrue(SignedFrame.verifiesWith(exchange.request.bytes, key),
+                assertTrue(SignedFrame.verifiesWith(exchange.request.bytes,
+                                                    if (issued != null && exchange.index > issued.first) issued.second else key),
                     "$name exchange ${exchange.index} (${exchange.request.message}): the signature C# " +
                     "recorded does not verify here. The two standalone-xmldsig encoders disagree, " +
                     "which no other check in this suite can see.")
@@ -420,7 +426,7 @@ class Evcc2TraceTest {
     @Test
     fun `the -2 certificate installation session matches the recording`() {
 
-        val trace  = SessionTrace.load("iso2-ac-eim-certinstall")
+        val trace  = SessionTrace.load("iso2-ac-pnc-certinstall")
         val replay = TraceReplay(trace)
         val stream = V2GTPStream(replay.input, replay.output)
 
@@ -440,6 +446,10 @@ class Evcc2TraceTest {
             "§7.9.2.4.2 signs four elements; a different count means a different message was judged")
         assertTrue(evcc.installedContractSignatureOk,
             "the recorded response is soundly signed, so a false here is this port's verdict failing")
+
+        // And the car paid with it: the replay has compared the certificate in PaymentDetails and
+        // verified the signatures after it with the key of the contract the recorded station issued.
+        assertEquals("pnc-signed", evcc.authorizationMode)
     }
 
     /**
@@ -449,7 +459,7 @@ class Evcc2TraceTest {
     @Test
     fun `the -2 certificate update session matches the recording`() {
 
-        val trace  = SessionTrace.load("iso2-ac-eim-certupdate")
+        val trace  = SessionTrace.load("iso2-ac-pnc-certupdate")
         val replay = TraceReplay(trace)
         val stream = V2GTPStream(replay.input, replay.output)
 
@@ -465,6 +475,7 @@ class Evcc2TraceTest {
         // the eMAID that came back.
         assertEquals("DEVANC00000009", evcc.installedEmaid)
         assertTrue(evcc.installedContractSignatureOk)
+        assertEquals("pnc-signed", evcc.authorizationMode)
     }
 
     /**
@@ -474,14 +485,19 @@ class Evcc2TraceTest {
     @Test
     fun `-2 provisioning is selected as a service before it is used`() {
 
-        for (name in listOf("iso2-ac-eim-certinstall", "iso2-ac-eim-certupdate")) {
+        for (name in listOf("iso2-ac-pnc-certinstall", "iso2-ac-pnc-certupdate")) {
 
             val messages = SessionTrace.load(name).exchanges.map { it.request.message }
             val provisioning  = messages.indexOfFirst { it.startsWith("Certificate") }
             val selection     = messages.indexOf("PaymentServiceSelectionReqType")
             val authorization = messages.indexOf("AuthorizationReqType")
 
+            assertEquals("PaymentDetailsReqType", messages[provisioning + 1],
+                "$name: the contract is presented right after it was installed ([V2G2-500], [V2G2-501])")
+
             assertTrue(provisioning > 0, "$name records no provisioning request")
+            assertEquals("ServiceDetailReqType", messages[selection - 1],
+                "$name: a service is asked about before it is selected ([V2G2-422])")
             assertTrue(selection < provisioning,
                 "$name: -2 provisioning is a service that has to be selected before it is used")
             assertTrue(provisioning < authorization, name)

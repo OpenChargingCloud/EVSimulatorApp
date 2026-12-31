@@ -4,6 +4,7 @@ import V2GMetering
 import ExiIso2
 import V2GCertificates
 import V2GDispatch
+import V2GKeystore
 
 /// The EV's smart-charging verdict over the SASchedule offer: how many tuples were offered, whether
 /// the SalesTariffs carried a header signature and it verified (digest per tariff + ECDSA,
@@ -93,8 +94,10 @@ public final class Evcc2 {
     public var pnc: PncEvccOptions?
 
     /// Provisioning credentials. When set — and the station advertises the certificate service — the
-    /// EVCC selects that service and asks for a contract before authorizing. Nil (the default) skips
-    /// the whole exchange, which is what a car that already holds a contract does.
+    /// EVCC selects payment by contract and that service, asks for a contract and pays with that one, in
+    /// place of ``pnc`` if it has both. A station that offers no `Contract` or no such service is asked
+    /// for nothing. Nil (the default) skips the whole exchange, which is what a car that already holds a
+    /// contract does.
     public var certInstallRequest: Iso2CertInstallOptions?
 
     /// The parameter-set id this car names when it selects the certificate service, overriding the
@@ -102,6 +105,10 @@ public final class Evcc2 {
     /// what a real car does and what every recorded run used. Present because a station in the field
     /// advertises set 1 alone — see C#'s `Evcc2.CertificateParameterSetId` for the whole story.
     public var certificateParameterSetId: Int16?
+
+    /// The parameter sets the station named for its certificate service, or nil if this car did not
+    /// ask: it wants no contract, or was offered no way to pay by one or to have one issued.
+    public private(set) var certificateParameterSetsOffered: [Int16]?
 
     /// The contract certificate (DER) the provisioning exchange installed, once one has arrived.
     public private(set) var installedContractCertificate: [UInt8]?
@@ -119,6 +126,9 @@ public final class Evcc2 {
     /// ``installedContractVerdict``, since a response whose digests do not hold is not signed for what
     /// it carries.
     public private(set) var installedContractSignatureOk = false
+
+    /// What this session pays with: ``pnc``, or the contract it installed.
+    private var credentials: PncEvccOptions?
 
     /// How this session authorized: `"eim"`, or `"pnc-signed"` after a signed AuthorizationReq.
     public private(set) var authorizationMode = "eim"
@@ -206,24 +216,19 @@ public final class Evcc2 {
         // 2026-08-03 (the schema makes ChargeService mandatory, so unlike C# there is no nil case).
         let chargeServiceId = discovery.chargeService.serviceID
 
-        // Plug & Charge only if we have credentials AND the station offers it; otherwise EIM.
-        let credentials = pnc
-        let paymentOption = try selectPaymentOption(discovery)
+        var certificateService: SelectedServiceType?
+        if let request = certInstallRequest {
+            certificateService = try askForCertificateService(request, discovery)
+        }
+
+        // Plug & Charge only if we have credentials, or can get them here, AND the station offers it;
+        // otherwise EIM.
+        credentials = pnc
+        let paymentOption = try selectPaymentOption(discovery, canProvision: certificateService != nil)
         let contract = paymentOption == .Contract
 
-        // Contract provisioning is a value-added service in -2: it has to be *found* in the station's
-        // ServiceList and then selected by id, where -20 needs only a flag in AuthorizationSetupRes.
-        let certificateService = certInstallRequest == nil
-            ? nil
-            : discovery.serviceList?.service.first { $0.serviceCategory == .ContractCertificate }
-
         var selected = [SelectedServiceType(serviceID: chargeServiceId)]
-        if let certificateService, let request = certInstallRequest {
-            selected.append(SelectedServiceType(
-                serviceID: certificateService.serviceID,
-                parameterSetID: certificateParameterSetId
-                    ?? (request.action == .update ? 2 : 1)))
-        }
+        if let certificateService { selected.append(certificateService) }
 
         let _: PaymentServiceSelectionResType = try send(PaymentServiceSelectionReqType(
             selectedPaymentOption: paymentOption,
@@ -239,12 +244,24 @@ public final class Evcc2 {
         var authRequest = AuthorizationReqType()
         var authSignature: SignatureType?
 
-        if let credentials, contract {
+        if contract {
+            guard let credentials else {
+                throw SessionAborted("contract provisioning: no contract to pay with came of it.")
+            }
+            // Checked at the top of run() for the contract the car came with, and here for an installed one.
+            guard let emaid = credentials.emaid else {
+                throw SessionAborted(
+                    "the installed contract certificate's Common Name is not a usable eMAID; ISO 15118-2 " +
+                    "allows 14 or 15 characters.")
+            }
+
             let details: PaymentDetailsResType = try send(PaymentDetailsReqType(
-                eMAID: credentials.emaid!,   // checked at the top of run()
+                eMAID: emaid,
                 contractSignatureCertChain: CertificateChainType(
                     certificate: credentials.contractCertificate,
-                    subCertificates: SubCertificatesType(certificate: credentials.subCertificates))))
+                    // Absent rather than empty: the element holds at least one certificate.
+                    subCertificates: credentials.subCertificates.isEmpty
+                        ? nil : SubCertificatesType(certificate: credentials.subCertificates))))
 
             authRequest = AuthorizationReqType(id: "id1", genChallenge: details.genChallenge)
             authSignature = try XmlDsigInterop.sign2(
@@ -518,6 +535,19 @@ public final class Evcc2 {
         }
 
         installedContractKey = recovered
+
+        // What the operator did not sign is discarded ([V2G2-896], [V2G2-891]). A car that came with a
+        // contract still has that one. The verdict stays readable either way.
+        if installedContractSignatureOk {
+            credentials = try PncEvccOptions(
+                contractCertificate: payload.contractChain.certificate,
+                subCertificates: payload.contractChain.subCertificates?.certificate ?? [],
+                contractKey: try InMemoryP256Signer(recovered))
+        } else if credentials == nil {
+            throw SessionAborted(
+                "contract provisioning: the signature over the issued contract does not hold, and the car " +
+                "has no other contract to pay with.")
+        }
     }
 
     /// Answer a status response that set `ReceiptRequired = true`: `[V2G2-790]` (DC) and `[V2G2-408]`
@@ -537,7 +567,7 @@ public final class Evcc2 {
     private func answerReceiptRequest(_ fresh: MeterInfoType?, _ saScheduleTupleId: UInt8?,
                                       _ response: String) throws {
 
-        guard pnc != nil else {
+        guard credentials != nil else {
             throw SessionAborted(
                 "\(response): ReceiptRequired = true in an EIM session. [V2G2-1024] requires FALSE there, " +
                 "and without a contract key this car has nothing to sign a MeteringReceiptReq with.")
@@ -561,7 +591,7 @@ public final class Evcc2 {
     /// Signs and sends one MeteringReceiptReq for the station's MeterInfo.
     private func sendMeteringReceipt(_ meterInfo: MeterInfoType, _ saScheduleTupleId: UInt8?) throws {
 
-        guard let credentials = pnc else { return }
+        guard let credentials else { return }
 
         let receipt = MeteringReceiptReqType(id: "id2", sessionID: sessionId,
                                              sAScheduleTupleID: saScheduleTupleId, meterInfo: meterInfo)
@@ -661,18 +691,54 @@ public final class Evcc2 {
     }
 
 
-    /// How this car is going to pay: by contract when it has one and the station takes it, else by
-    /// external payment — and only by what is on offer.
+    /// The certificate service as this car is going to select it, or nil if it is to do without.
+    ///
+    /// Contract provisioning is a value-added service in -2: it is found in the station's ServiceList,
+    /// where -20 needs only a flag in AuthorizationSetupRes. What it does is in its parameter sets, 1 to
+    /// install and 2 to update, and the station has to be asked for them before one can be selected
+    /// ([V2G2-422], [V2G2-489], [V2G2-432]). A station that does not name the set is not asked for the
+    /// contract ([V2G2-496], [V2G2-497]). Until 2026-12-31 this car took the set for granted.
+    ///
+    /// Only a session that pays by contract installs one, so without that option there is nothing to
+    /// ask: after an external payment the next request is AuthorizationReq ([V2G2-551]).
+    private func askForCertificateService(_ request: Iso2CertInstallOptions,
+                                          _ discovery: ServiceDiscoveryResType) throws -> SelectedServiceType? {
+
+        guard discovery.paymentOptionList.paymentOption.contains(.Contract),
+              let service = discovery.serviceList?.service.first(where: { $0.serviceCategory == .ContractCertificate })
+        else { return nil }
+
+        let details: ServiceDetailResType = try send(ServiceDetailReqType(serviceID: service.serviceID))
+        let offered = (details.serviceParameterList?.parameterSet ?? []).map { $0.parameterSetID }
+        certificateParameterSetsOffered = offered
+
+        if let named = certificateParameterSetId {
+            return SelectedServiceType(serviceID: service.serviceID, parameterSetID: named)
+        }
+
+        let wanted: Int16 = request.action == .update ? 2 : 1
+        return offered.contains(wanted)
+            ? SelectedServiceType(serviceID: service.serviceID, parameterSetID: wanted)
+            : nil
+    }
+
+
+    /// How this car is going to pay: by contract when it has one, or can get one here, and the station
+    /// takes it, else by external payment — and only by what is on offer.
     ///
     /// External payment used to be the answer whenever it was not a contract, offered or not. A station
     /// that resumes a paused contract session offers `Contract` alone ([V2G2-741]), and so does one set
     /// up that way; EVerest answered `FAILED_PaymentSelectionInvalid`, rightly (2026-12-29).
-    private func selectPaymentOption(_ discovery: ServiceDiscoveryResType) throws -> PaymentOption {
+    ///
+    /// A car that is about to install its first contract chooses `Contract` as well. Until 2026-12-31 it
+    /// chose external payment and asked all the same, which [V2G2-551] has no room for.
+    private func selectPaymentOption(_ discovery: ServiceDiscoveryResType,
+                                     canProvision: Bool) throws -> PaymentOption {
 
         let offered = discovery.paymentOptionList.paymentOption
 
-        if pnc != nil && offered.contains(.Contract) { return .Contract }
-        if offered.contains(.ExternalPayment)        { return .ExternalPayment }
+        if (pnc != nil || canProvision) && offered.contains(.Contract) { return .Contract }
+        if offered.contains(.ExternalPayment)                          { return .ExternalPayment }
 
         let names = offered.isEmpty ? "none" : offered.map { "\($0)" }.joined(separator: ", ")
         let has   = pnc == nil ? "no contract" : "a contract"

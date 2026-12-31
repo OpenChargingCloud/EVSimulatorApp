@@ -144,8 +144,10 @@ class TraceReplay(private val trace: SessionTrace) {
     val complete: Boolean get() = replayed == trace.exchanges.size
 
     /** The corpus public key, built once. Verification needs a key from outside the frame — taking
-     *  one from the message itself would accept anything a port cared to sign with. */
-    private val signingKey by lazy {
+     *  one from the message itself would accept anything a port cared to sign with. A -2 session that
+     *  installs a contract changes it halfway, see [SignedFrame.issuedContractKey]. */
+    private var issuedKey: java.security.PublicKey? = null
+    private val corpusKey by lazy {
         val key = trace.signingKey
             ?: throw TraceMismatch(
                 "trace '${trace.name}' carries a signed exchange but no signing key. The C# " +
@@ -237,12 +239,14 @@ class TraceReplay(private val trace: SessionTrace) {
                     (if (exchange.request.isSigned) " (compared with the recorded signature substituted)" else "") +
                     ":\n" + diff(exchange.request.bytes, comparable))
 
-            if (exchange.request.isSigned && !SignedFrame.verifiesWith(frame, signingKey))
+            if (exchange.request.isSigned && !SignedFrame.verifiesWith(frame, issuedKey ?: corpusKey))
                 throw TraceMismatch(
                     "exchange $replayed (${exchange.request.message}) matches the trace once its " +
                     "signature is substituted, but the signature it actually produced does not verify " +
                     "against the corpus key. The message is right and the signing is not — a wrong " +
                     "key, wrong octets, or a wrong signature encoding.")
+
+            SignedFrame.issuedContractKey(exchange.response)?.let { issuedKey = it }
 
             for (b in exchange.response.bytes) readable.addLast(b)
             replayed++

@@ -151,7 +151,11 @@ test("the digest of every signed -2 message re-derives from its own frame", asyn
                       "AuthorizationReqType", "MeteringReceiptReqType", "MeteringReceiptReqType",
                       "ChargeParameterDiscoveryResType",
                       "CertificateInstallationReqType", "CertificateUpdateReqType",
-                      "CertificateInstallationResType", "CertificateUpdateResType"];
+                      "CertificateInstallationResType", "CertificateUpdateResType",
+                      // iso2-ac-pnc-certinstall and -certupdate: the car pays with the contract it was
+                      // issued, so each adds an authorization and a receipt signed with that one.
+                      "AuthorizationReqType", "MeteringReceiptReqType",
+                      "AuthorizationReqType", "MeteringReceiptReqType"];
 
     /** @type {string[]} */
     const checkedNames: string[] = [];
