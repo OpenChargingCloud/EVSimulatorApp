@@ -89,6 +89,11 @@ public final class Evcc2 {
     /// the cable comes out.
     public var alreadyChargedWh: Double = 0
 
+    /// Whether this session runs over plain TCP. It is then paid externally and no contract is issued,
+    /// whatever this car holds and whatever the station offers ([V2G2-633], [V2G2-635]). The caller has to
+    /// say so: what this class is given is a byte stream, and it does not tell. C# asks the stream.
+    public var withoutTls = false
+
     /// Contract credentials. When set and the station offers Contract, the session runs Plug & Charge
     /// instead of external payment.
     public var pnc: PncEvccOptions?
@@ -700,11 +705,13 @@ public final class Evcc2 {
     /// contract ([V2G2-496], [V2G2-497]). Until 2026-12-31 this car took the set for granted.
     ///
     /// Only a session that pays by contract installs one, so without that option there is nothing to
-    /// ask: after an external payment the next request is AuthorizationReq ([V2G2-551]).
+    /// ask: after an external payment the next request is AuthorizationReq ([V2G2-551]). Without TLS the
+    /// option is not this car's to take, so there is nothing to ask there either.
     private func askForCertificateService(_ request: Iso2CertInstallOptions,
                                           _ discovery: ServiceDiscoveryResType) throws -> SelectedServiceType? {
 
-        guard discovery.paymentOptionList.paymentOption.contains(.Contract),
+        guard !withoutTls,
+              discovery.paymentOptionList.paymentOption.contains(.Contract),
               let service = discovery.serviceList?.service.first(where: { $0.serviceCategory == .ContractCertificate })
         else { return nil }
 
@@ -724,7 +731,7 @@ public final class Evcc2 {
 
 
     /// How this car is going to pay: by contract when it has one, or can get one here, and the station
-    /// takes it, else by external payment — and only by what is on offer.
+    /// takes it over TLS, else by external payment — and only by what is on offer.
     ///
     /// External payment used to be the answer whenever it was not a contract, offered or not. A station
     /// that resumes a paused contract session offers `Contract` alone ([V2G2-741]), and so does one set
@@ -737,11 +744,12 @@ public final class Evcc2 {
 
         let offered = discovery.paymentOptionList.paymentOption
 
-        if (pnc != nil || canProvision) && offered.contains(.Contract) { return .Contract }
-        if offered.contains(.ExternalPayment)                          { return .ExternalPayment }
+        if !withoutTls && (pnc != nil || canProvision) && offered.contains(.Contract) { return .Contract }
+        if offered.contains(.ExternalPayment)                                         { return .ExternalPayment }
 
         let names = offered.isEmpty ? "none" : offered.map { "\($0)" }.joined(separator: ", ")
-        let has   = pnc == nil ? "no contract" : "a contract"
+        let has   = pnc == nil ? "no contract"
+                               : withoutTls ? "a contract, but no TLS to use it over" : "a contract"
         throw SessionAborted("ServiceDiscovery: the station offers no payment option this car can use "
                              + "(offered: \(names); the car has \(has)).")
     }

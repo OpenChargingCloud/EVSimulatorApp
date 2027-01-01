@@ -56,7 +56,9 @@ class LiveSessionRunner(
      *
      * Supplied rather than loaded here, because a private key's home is the platform keystore
      * (§3.4) and this class has no business knowing which one. A `pnc` configuration with none is
-     * refused before the socket opens — four exchanges in is not where to discover it.
+     * refused before the socket opens — four exchanges in is not where to discover it. An `eim`
+     * configuration leaves them unused: the car pays by contract as soon as it has one and the
+     * station takes it, so it is not given one.
      */
     private val pnc: PncEvccOptions? = null,
 
@@ -82,9 +84,16 @@ class LiveSessionRunner(
 
         // Before the socket, not after: a session that cannot be authorized the way it was approved
         // should not reach a station at all.
+        if (config.authorization == "pnc" && config.transport == "tcp")
+            throw IllegalStateException(
+                "this configuration asks for Plug & Charge without TLS. A contract is used over TLS only.")
+
         if (config.authorization == "pnc" && pnc == null)
             throw IllegalStateException(
                 "this configuration asks for Plug & Charge, and no contract credentials are installed.")
+
+        // What was approved decides, not what happens to be installed.
+        val contract = if (config.authorization == "pnc") pnc else null
 
         val variant = when (config.protocol) {
             "iso15118-2"  -> ProtocolVariant.Iso15118_2
@@ -117,11 +126,16 @@ class LiveSessionRunner(
                 when (variant) {
 
                     ProtocolVariant.Iso15118_2 ->
-                        Evcc2(stream, mode, pollDelay).also { it.pnc = pnc }.run()
+                        Evcc2(stream, mode, pollDelay).also {
+                            it.withoutTls = config.transport == "tcp"
+                            it.pnc        = contract
+                        }.run()
 
                     ProtocolVariant.Iso15118_20 ->
                         (if (mode == PowerMode.Dc) Evcc20Dc(stream, wallClockMicroseconds, pollDelay)
-                         else                      Evcc20Ac(stream, wallClockMicroseconds, pollDelay)).run()
+                         else                      Evcc20Ac(stream, wallClockMicroseconds, pollDelay)).also {
+                            it.pnc = contract
+                        }.run()
                 }
             }
 

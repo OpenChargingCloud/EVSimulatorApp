@@ -25,6 +25,7 @@ import cloud.charging.v2g.iso2.V2G_Message
 import cloud.charging.v2g.tp.MessageSet
 import java.io.EOFException
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -42,7 +43,8 @@ class Evcc2CertificateServiceTest {
 
     /** Every request up to the service selection, the last one this script can be asked, and the car. */
     private fun requestsTo(request: Iso2CertInstallOptions, sets: List<Short>, override: Short? = null,
-                           payment: List<PaymentOption> = listOf(PaymentOption.Contract, PaymentOption.ExternalPayment))
+                           payment: List<PaymentOption> = listOf(PaymentOption.Contract, PaymentOption.ExternalPayment),
+                           plainTcp: Boolean = false)
         : Pair<List<BodyBaseType>, Evcc2> {
 
         val discovery = res(ServiceDiscoveryResType(
@@ -62,7 +64,7 @@ class Evcc2CertificateServiceTest {
                                                           if (it == 1.toShort()) "Installation" else "Update"))) })))
 
         val setup   = res(SessionSetupResType(ResponseCode.OK_NewSessionEstablished, "DE*ABC*E1", null))
-        val station = if (PaymentOption.Contract in payment)
+        val station = if (PaymentOption.Contract in payment && !plainTcp)
                           ScriptedStation(ScriptedStation.sapOk(), setup, discovery, detail)
                       else
                           ScriptedStation(ScriptedStation.sapOk(), setup, discovery)
@@ -71,8 +73,13 @@ class Evcc2CertificateServiceTest {
         val evcc = Evcc2(station.stream, PowerMode.Ac, pollDelay = { }).apply {
             certInstallRequest        = request
             certificateParameterSetId = override
+            withoutTls                = plainTcp
+            if (plainTcp) pnc         = PncMaterial.options
         }
-        assertFailsWith<EOFException> { evcc.run() }
+        if (PaymentOption.ExternalPayment in payment)
+            assertFailsWith<EOFException> { evcc.run() }
+        else
+            assertContains(assertFailsWith<SessionAborted> { evcc.run() }.message!!, "no TLS")
 
         return Pair(station.sessionRequestPayloads()
                         .map { Iso15118_2Codec.decodeAny(it) }
@@ -126,6 +133,20 @@ class Evcc2CertificateServiceTest {
         assertEquals(0, requests.filterIsInstance<ServiceDetailReqType>().size)
         assertEquals(listOf(1u.toUShort() to null), requests.selected())
         assertNull(evcc.certificateParameterSetsOffered)
+    }
+
+
+    /** [V2G2-633], [V2G2-635]: over plain TCP this car has a contract, could get another one here, and uses
+     *  neither. At a station that takes nothing else it ends the session. */
+    @Test
+    fun withoutTlsTheCarPaysExternallyWhateverIsOffered() {
+        val (requests, _) = requestsTo(OemMaterial.iso2Install, listOf(1), plainTcp = true)
+        assertEquals(0, requests.filterIsInstance<ServiceDetailReqType>().size)
+        assertEquals(listOf(1u.toUShort() to null), requests.selected())
+        assertEquals(PaymentOption.ExternalPayment, requests.selection().selectedPaymentOption)
+
+        val (turnedAway, _) = requestsTo(OemMaterial.iso2Install, listOf(1), payment = listOf(PaymentOption.Contract), plainTcp = true)
+        assertEquals(0, turnedAway.filterIsInstance<PaymentServiceSelectionReqType>().size)
     }
 
 }

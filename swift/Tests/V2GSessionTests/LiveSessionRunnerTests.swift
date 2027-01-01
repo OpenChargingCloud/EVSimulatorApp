@@ -1,8 +1,11 @@
 import XCTest
+import CryptoKit
 import Foundation
 
 import ExiRuntime
 import V2GBridge
+import V2GEvcc
+import V2GKeystore
 @testable import V2GSession
 
 /// The live runner against the recorded sessions — over a real socket.
@@ -39,19 +42,42 @@ final class LiveSessionRunnerTests: XCTestCase {
     }
 
 
-    private func runOverASocket(_ session: String, _ protocolName: String,
-                                _ mode: String) throws -> ([BridgeEvent], RecordedStation) {
+    /// The contract the recorded Plug & Charge sessions were paid with.
+    private func contract() throws -> PncEvccOptions {
+
+        let file     = RecordedStation.repositoryRoot.appendingPathComponent("vectors/Session.pnc-material.json")
+        let material = try JsonValue.parse(String(contentsOf: file, encoding: .utf8)) as! JsonObject
+
+        func bytes(_ name: String) -> [UInt8] {
+            RecordedStation.bytes(ofHex: (material[name] as! JsonString).value)
+        }
+
+        let key = try P256.Signing.PrivateKey(rawRepresentation: Data(bytes("privateKeyD")))
+
+        return try PncEvccOptions(contractCertificate: bytes("certificate"), subCertificates: [bytes("certificate")],
+                                  contractKey: try InMemoryP256Signer(key))
+    }
+
+
+    /// With `pnc` the configuration says TLS, which is where a contract may be used. The socket stays a
+    /// plain one: what is recorded is what went on above it.
+    private func runOverASocket(_ session: String, _ protocolName: String, _ mode: String,
+                                authorization: String = "eim",
+                                pnc: PncEvccOptions? = nil) throws -> ([BridgeEvent], RecordedStation) {
 
         let station = try RecordedStation(trace: try RecordedStation.load(session)).start()
         defer { station.stop() }
 
-        let config = SessionConfig(host: "127.0.0.1", port: Int(station.port), transport: "tcp",
-                                   protocol: protocolName, mode: mode, authorization: "eim")
+        let config = SessionConfig(host: "127.0.0.1", port: Int(station.port), transport: pnc == nil ? "tcp" : "tls",
+                                   protocol: protocolName, mode: mode, authorization: authorization)
+        let plain  = SessionConfig(host: "127.0.0.1", port: Int(station.port), transport: "tcp",
+                                   protocol: protocolName, mode: mode, authorization: authorization)
 
         let clock = SteppingClock()
 
         let runner = LiveSessionRunner(
-            connect:          { try NetworkV2GTransport.connect($0, readTimeout: 5) },
+            connect:          { _ in try NetworkV2GTransport.connect(plain, readTimeout: 5) },
+            pnc:              pnc,
             monotonicMillis:  clock.read,
             // -20 stamps a timestamp into every message header, so without the recording's own
             // instant not one frame would match. Same value the EVCC trace tests use.
@@ -66,9 +92,10 @@ final class LiveSessionRunnerTests: XCTestCase {
     }
 
 
-    private func check(_ session: String, _ protocolName: String, _ mode: String) throws {
+    private func check(_ session: String, _ protocolName: String, _ mode: String,
+                       pnc: PncEvccOptions? = nil) throws {
 
-        let (events, station) = try runOverASocket(session, protocolName, mode)
+        let (events, station) = try runOverASocket(session, protocolName, mode, pnc: pnc)
 
         XCTAssertNil(station.complaint, "the station refused what the EV sent")
         XCTAssertEqual(station.served, station.exchanges,
@@ -90,6 +117,48 @@ final class LiveSessionRunnerTests: XCTestCase {
     func testTheIso2DcSessionProducesTheCorpusEvents()  throws { try check("iso2-dc-eim",  "iso15118-2",  "dc") }
     func testTheIso20AcSessionProducesTheCorpusEvents() throws { try check("iso20-ac-eim", "iso15118-20", "ac") }
     func testTheIso20DcSessionProducesTheCorpusEvents() throws { try check("iso20-dc-eim", "iso15118-20", "dc") }
+
+
+    /// Somebody approved external payment on the confirmation sheet. That a contract is installed on this
+    /// phone, and that the station would take it, changes nothing about it. Both recordings offer both.
+    func testAnIso2SessionApprovedAsEimLeavesTheContractAlone()  throws {
+        try check("iso2-ac-eim",  "iso15118-2",  "ac", pnc: try contract())
+    }
+
+    func testAnIso20SessionApprovedAsEimLeavesTheContractAlone() throws {
+        try check("iso20-dc-eim", "iso15118-20", "dc", pnc: try contract())
+    }
+
+
+    /// And the other way round: approved as Plug & Charge, paid by contract.
+    ///
+    /// The recordings cannot be followed to the end here, because a signature never comes out the same
+    /// twice. So this looks at the choice, and at the station having taken every request before the first
+    /// signed one.
+    private func checkPaidByContract(_ session: String, _ protocolName: String, _ mode: String,
+                                     choice: String, _ field: String, _ value: String, unsigned: Int) throws {
+
+        let (events, station) = try runOverASocket(session, protocolName, mode,
+                                                   authorization: "pnc", pnc: try contract())
+
+        let chosen = try XCTUnwrap(events.first {
+            if case .message(_, _, _, _, let messageName, _, _) = $0 { return messageName == choice }
+            return false
+        })
+        let json = BridgeEvent.toJSON(chosen).jsonString
+        XCTAssertTrue(json.replacingOccurrences(of: " ", with: "").contains("\"\(field)\":\"\(value)\""), json)
+        XCTAssertEqual(station.served, unsigned, station.complaint ?? "")
+    }
+
+    func testAnIso2SessionApprovedAsPncIsPaidByContract()  throws {
+        try checkPaidByContract("iso2-ac-pnc", "iso15118-2", "ac",
+                                choice: "PaymentServiceSelectionReqType", "selectedPaymentOption", "Contract", unsigned: 5)
+    }
+
+    func testAnIso20SessionApprovedAsPncIsPaidByContract() throws {
+        try checkPaidByContract("iso20-dc-pnc", "iso15118-20", "dc",
+                                choice: "AuthorizationReq", "selectedAuthorizationService", "PnC", unsigned: 3)
+    }
 
 
     /// A station that is not there is a failed session with events, not a thrown command.
@@ -147,6 +216,31 @@ final class LiveSessionRunnerTests: XCTestCase {
         }
         XCTAssertFalse(connected.happened,
                        "the transport was opened for a session that cannot be authorized")
+    }
+
+
+    /// Likewise Plug & Charge over plain TCP. ISO 15118-2 does not have it ([V2G2-633]), ISO 15118-20 has
+    /// no plain TCP at all. Paying externally instead would not be what was approved.
+    func testAPncSessionWithoutTlsNeverReachesTheStation() throws {
+
+        for protocolName in ["iso15118-2", "iso15118-20"] {
+
+            let connected = Attempt()
+
+            let runner = LiveSessionRunner(connect: { _ in
+                connected.happened = true
+                throw StationError("should not get here")
+            }, pnc: try contract())
+
+            let config = SessionConfig(host: "127.0.0.1", port: 15118, transport: "tcp",
+                                       protocol: protocolName, mode: "ac", authorization: "pnc")
+
+            XCTAssertThrowsError(try runner.run(config) { _ in }) { error in
+                XCTAssertTrue("\(error)".contains("without TLS"), "\(error)")
+            }
+            XCTAssertFalse(connected.happened,
+                           "\(protocolName): the transport was opened for a session that cannot be authorized")
+        }
     }
 
 

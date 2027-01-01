@@ -45,7 +45,9 @@ public struct LiveSessionRunner: SessionRunner {
     ///   - connect: opens the connection an approved configuration describes.
     ///   - pnc: contract credentials, for `authorization = "pnc"`. Supplied rather than loaded here,
     ///     because a private key's home is the platform keystore (§3.4) and this type has no business
-    ///     knowing which one. A `pnc` configuration with none is refused before the socket opens.
+    ///     knowing which one. A `pnc` configuration with none is refused before the socket opens. An
+    ///     `eim` configuration leaves them unused: the car pays by contract as soon as it has one and
+    ///     the station takes it, so it is not given one.
     ///   - wallClockMicroseconds: microseconds since the epoch, for the header ISO 15118-20 stamps on every
     ///     message. Separate from `monotonicMillis` because they answer different questions: this one
     ///     has to match what the station believes the time is, and that one must never step backwards.
@@ -73,10 +75,18 @@ public struct LiveSessionRunner: SessionRunner {
 
         // Before the socket, not after: a session that cannot be authorized the way it was approved
         // should not reach a station at all.
+        if config.authorization == "pnc" && config.transport == "tcp" {
+            throw SessionRunnerError(
+                "this configuration asks for Plug & Charge without TLS. A contract is used over TLS only.")
+        }
+
         if config.authorization == "pnc" && pnc == nil {
             throw SessionRunnerError(
                 "this configuration asks for Plug & Charge, and no contract credentials are installed.")
         }
+
+        // What was approved decides, not what happens to be installed.
+        let contract = config.authorization == "pnc" ? pnc : nil
 
         let variant: ProtocolVariant
         switch config.protocol {
@@ -123,13 +133,15 @@ public struct LiveSessionRunner: SessionRunner {
 
                 case .iso15118_2:
                     let evcc = Evcc2(stream, mode, pollDelay: pollDelay)
-                    evcc.pnc = pnc
+                    evcc.withoutTls = config.transport == "tcp"
+                    evcc.pnc        = contract
                     try evcc.run()
 
                 case .iso15118_20:
                     let evcc = mode == .dc
                         ? Evcc20Dc(stream, clock: wallClockMicroseconds, pollDelay: pollDelay)
                         : Evcc20Ac(stream, clock: wallClockMicroseconds, pollDelay: pollDelay)
+                    evcc.pnc = contract
                     try evcc.run()
                 }
             }
