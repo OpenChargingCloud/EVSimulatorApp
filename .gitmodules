@@ -10,3 +10,9 @@
 [submodule "libs/Styx"]
 	path = libs/Styx
 	url = ../../Vanaheimr/Styx.git
+[submodule "libs/TOTP.NET"]
+	path = libs/TOTP.NET
+	url = ../../Vanaheimr/TOTP.NET.git
+[submodule "libs/MetrologicalCBOR.NET"]
+	path = libs/MetrologicalCBOR.NET
+	url = ../../Vanaheimr/MetrologicalCBOR.NET.git

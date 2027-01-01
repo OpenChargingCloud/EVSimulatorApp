@@ -3,6 +3,8 @@
     <Project Path="libs/DynamicQRCodes/TOTP/CSharp/TOTPSharp/TOTPSharp.csproj" />
     <Project Path="libs/Hermod/Hermod/Hermod.csproj" />
     <Project Path="libs/Styx/Styx/Styx.csproj" />
+    <Project Path="libs/TOTP.NET/TOTP/TOTP.csproj" />
+    <Project Path="libs/MetrologicalCBOR.NET/MetrologicalCBOR/MetrologicalCBOR.csproj" />
   </Folder>
   <Folder Name="/libs/WWCP_ISO15118/">
     <Project Path="libs/WWCP_ISO15118/WWCP_ISO15118_EXI/WWCP_ISO15118_EXI.csproj" />
