@@ -20,7 +20,7 @@ study and design, and [`docs/roadmap.md`](docs/roadmap.md) for status.
 ## Getting started
 
 ```bash
-git submodule update --init --recursive        # WWCP_ISO15118, Hermod, Styx, DynamicQRCodes
+git submodule update --init --recursive        # WWCP_ISO15118, DynamicQRCodes, and the Vanaheimr libraries
 bash libs/WWCP_ISO15118/tools/download-schemas.sh   # the ISO schemas are ISO's, not shipped here
 dotnet build EVSimulatorApp.slnx                # the C# side: bridge, pairing, Pi, codegen
 ```
@@ -82,6 +82,7 @@ Both repositories run these on push
 |---|---|
 | `libs/WWCP_ISO15118` | **Submodule.** The whole ISO 15118 stack: the EXI codec, SLAC, SDP, V2GTP, the V2G PKI builder (incl. its "Evil" cert factory), the -2/-20 EVCC and SECC state machines with their SLAC/SDP/TLS/SAP front stages, and the CLI that drives either role |
 | `libs/Hermod`, `libs/Styx` | **Submodules.** Supporting libraries; `WWCP_ISO15118_SLAC` reaches for them as siblings under `libs/` |
+| `libs/TOTP.NET`, `libs/MetrologicalCBOR.NET` | **Submodules.** What those two reach for in turn, in the same way: Hermod needs TOTP.NET, Styx needs MetrologicalCBOR.NET |
 | `libs/DynamicQRCodes` | **Submodule.** The AFIR / OCPP v2.1 dynamic-QR (TOTP) mechanism the pairing code is built on |
 | `simulation/EVSimulatorApp.Ocpp` | A stub of a *different* protocol, reached through the stack's `ISessionBackend` seam — where a station reports what it delivered. In real operation a real OCPP project hangs here |
 | `experiments/` | Post-quantum-crypto experiment (ML-KEM / ML-DSA) — wire-non-conformant, flagged as such |

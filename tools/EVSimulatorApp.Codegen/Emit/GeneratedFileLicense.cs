@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 GraphDefined GmbH <achim.friedland@graphdefined.com>
+ * Copyright (c) 2021-2027 GraphDefined GmbH <achim.friedland@graphdefined.com>
  * This file is part of EVSimulatorApp
  *
  * Licensed under the Affero GPL license, Version 3.0 (the "License");
@@ -32,7 +32,7 @@ namespace cloud.charging.open.protocols.ISO15118.EXI.SourceGenerator.Emit
         public static void AppendTo(StringBuilder sb)
         {
             sb.AppendLine("//");
-            sb.AppendLine("// Copyright (c) 2021-2026 GraphDefined GmbH <achim.friedland@graphdefined.com>");
+            sb.AppendLine("// Copyright (c) 2021-2027 GraphDefined GmbH <achim.friedland@graphdefined.com>");
             sb.AppendLine("// This file is part of WWCP ISO/IEC 15118 <https://github.com/OpenChargingCloud/WWCP_ISO15118>");
             sb.AppendLine("//");
             sb.AppendLine("// Licensed under the Affero GPL license, Version 3.0 (the \"License\");");
